@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kantu Textiles · Tradición que inspira</title>
-  <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/fonts.css?v=2">
+  <link rel="stylesheet" href="css/styles.css?v=14">
 </head>
 <body>
   <!-- Iconos -->
@@ -55,15 +55,15 @@
     </div>
     <nav class="nav">
       <a class="nav__item is-active" href="#inicio"><svg><use href="#i-home"/></svg><span>Inicio</span></a>
-      <a class="nav__item" href="#configuracion"><svg><use href="#i-gear"/></svg><span>Configuración</span></a>
+      <a class="nav__item" href="#categorias"><svg><use href="#i-grid"/></svg><span>Categorías</span></a>
+      <a class="nav__item" href="#mis-disenos"><svg><use href="#i-bookmark"/></svg><span>Mis diseños</span></a>
+      <a class="nav__item" href="#configuracion" data-pronto><svg><use href="#i-gear"/></svg><span>Configuración</span></a>
     </nav>
     <div class="sidebar__pattern" aria-hidden="true"></div>
   </aside>
 
-  <main class="main" id="inicio">
-    <section class="hero">
-      <div class="hero__img" aria-hidden="true"></div>
-
+  <main class="main">
+    <div class="topbar">
       <label class="search">
         <svg><use href="#i-search"/></svg>
         <input type="search" id="buscar" placeholder="Buscar categorías o diseños..." autocomplete="off">
@@ -77,86 +77,91 @@
           <svg><use href="#i-chev-down"/></svg>
         </button>
       </div>
+    </div>
 
-      <div class="hero__text">
-        <h1>Diseña, crea e innova<br><small>con la tradición textil</small></h1>
-        <p>Explora nuestra colección de motivos y genera nuevos<br>diseños con el poder de la IA.</p>
+    <section class="view" data-view="inicio" aria-label="Inicio">
+      <section class="hero">
+        <div class="hero__img" aria-hidden="true"></div>
+
+        <div class="hero__text">
+          <h1>Diseña, crea e innova<br><small>con la tradición textil</small></h1>
+          <p>Explora nuestra colección de motivos y genera nuevos<br>diseños con el poder de la IA.</p>
+        </div>
+      </section>
+
+      <div class="row">
+        <section class="card crear" id="crear">
+          <header class="card__head">
+            <h2><svg><use href="#i-wand"/></svg>Crear propuesta</h2>
+          </header>
+          <div class="crear__body">
+            <div class="crear__foto"><img src="assets/img/propuesta.jpg" alt="Textiles y paleta de colores"></div>
+            <form class="crear__form" id="formPropuesta">
+              <label class="field__label" for="selCategoria">Selecciona una categoría</label>
+              <div class="select" id="selCategoria" tabindex="0" role="button" aria-haspopup="listbox">
+                <span class="select__value">Chaska</span>
+                <svg class="select__chev"><use href="#i-chev-down"/></svg>
+                <ul class="select__menu" role="listbox"></ul>
+              </div>
+
+              <label class="field__label" for="idea">Describe tu idea (opcional)</label>
+              <textarea id="idea" class="textarea" placeholder="Ej. Un patrón geométrico con tonos tierra..."></textarea>
+
+              <span class="field__label">Paleta de colores</span>
+              <div class="palette" id="paleta" role="group" aria-label="Paleta de colores"></div>
+
+              <button class="btn btn--primary btn--block" type="submit">
+                <svg><use href="#i-sparkles"/></svg>Generar propuesta<svg class="btn__arrow"><use href="#i-arrow"/></svg>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section class="card resultados" id="resultados">
+          <header class="card__head">
+            <h2><svg><use href="#i-image"/></svg>Resultados</h2>
+            <div class="toggle" role="tablist">
+              <button type="button" class="toggle__btn is-active" data-vista="grid"><svg><use href="#i-grid"/></svg>Vista en cuadrícula</button>
+              <button type="button" class="toggle__btn" data-vista="lista"><svg><use href="#i-list"/></svg>Vista en lista</button>
+            </div>
+          </header>
+          <div class="results" id="results"></div>
+          <div class="results__actions">
+            <p class="results__sel" id="selInfo" aria-live="polite">Propuesta 1 seleccionada</p>
+            <div class="results__btns">
+              <button type="button" class="btn btn--ghost" id="btnDetalle"><svg><use href="#i-eye"/></svg>Ver detalle</button>
+              <button type="button" class="btn btn--ghost" id="btnGuardar"><svg><use href="#i-bookmark"/></svg>Guardar</button>
+              <button type="button" class="btn btn--primary btn--select" id="btnSeleccionar"><svg><use href="#i-check"/></svg>Seleccionar diseño</button>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
-    <section class="card cats" id="categorias">
-      <header class="card__head">
-        <h2><svg><use href="#i-grid"/></svg>Explorar categorías</h2>
-        <a class="link" href="#categorias">Ver todas las categorías<svg><use href="#i-arrow"/></svg></a>
+    <section class="view" data-view="categorias" aria-label="Categorías" hidden>
+      <header class="view__head">
+        <h1>Categorías</h1>
+        <p>Las tres iconografías textiles de Chinchero con las que aprende el modelo. Elige una para crear una propuesta.</p>
       </header>
-      <button class="cats__arrow cats__arrow--prev" type="button" aria-label="Anterior"><svg><use href="#i-chev-left"/></svg></button>
-      <div class="cats__track" id="catsTrack"></div>
-      <button class="cats__arrow cats__arrow--next" type="button" aria-label="Siguiente"><svg><use href="#i-chev-right"/></svg></button>
+      <div class="fichas" id="fichas"></div>
+      <p class="vacio" id="catsVacio" hidden>No hay categorías que coincidan</p>
+      <p class="creditos">Fotografías: dataset CHINTEXDB-PERU28 (Mendeley Data), licencia CC BY 4.0.</p>
     </section>
 
-    <div class="row">
-      <section class="card crear" id="crear">
-        <header class="card__head">
-          <h2><svg><use href="#i-wand"/></svg>Crear propuesta</h2>
-        </header>
-        <div class="crear__body">
-          <div class="crear__foto"><img src="assets/img/propuesta.jpg" alt="Textiles y paleta de colores"></div>
-          <form class="crear__form" id="formPropuesta">
-            <label class="field__label" for="selCategoria">Selecciona una categoría</label>
-            <div class="select" id="selCategoria" tabindex="0" role="button" aria-haspopup="listbox">
-              <img class="select__thumb" src="assets/img/cat-geometrico.jpg" alt="">
-              <span class="select__value">Geométrico</span>
-              <svg class="select__chev"><use href="#i-chev-down"/></svg>
-              <ul class="select__menu" role="listbox"></ul>
-            </div>
-
-            <label class="field__label" for="idea">Describe tu idea (opcional)</label>
-            <textarea id="idea" class="textarea" placeholder="Ej. Un patrón geométrico con tonos tierra..."></textarea>
-
-            <span class="field__label">Paleta de colores</span>
-            <div class="palette" id="paleta">
-              <button type="button" class="swatch" style="--c:#7b0f20" aria-label="Granate"></button>
-              <button type="button" class="swatch" style="--c:#233050" aria-label="Azul índigo"></button>
-              <button type="button" class="swatch" style="--c:#f1dccb" aria-label="Crudo"></button>
-              <button type="button" class="swatch" style="--c:#d98a2c" aria-label="Ocre"></button>
-              <button type="button" class="swatch" style="--c:#5e5b33" aria-label="Oliva"></button>
-              <button type="button" class="swatch swatch--add" aria-label="Agregar color"><svg><use href="#i-plus"/></svg></button>
-            </div>
-
-            <button class="btn btn--primary btn--block" type="submit">
-              <svg><use href="#i-sparkles"/></svg>Generar propuesta<svg class="btn__arrow"><use href="#i-arrow"/></svg>
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <section class="card resultados" id="resultados">
-        <header class="card__head">
-          <h2><svg><use href="#i-image"/></svg>Resultados</h2>
-          <div class="toggle" role="tablist">
-            <button type="button" class="toggle__btn is-active" data-vista="grid"><svg><use href="#i-grid"/></svg>Vista en cuadrícula</button>
-            <button type="button" class="toggle__btn" data-vista="lista"><svg><use href="#i-list"/></svg>Vista en lista</button>
-          </div>
-        </header>
-        <div class="results" id="results"></div>
-        <div class="results__actions">
-          <button type="button" class="btn btn--ghost" id="btnDetalle"><svg><use href="#i-eye"/></svg>Ver detalle</button>
-          <button type="button" class="btn btn--ghost" id="btnGuardar"><svg><use href="#i-bookmark"/></svg>Guardar</button>
-          <button type="button" class="btn btn--primary btn--select" id="btnSeleccionar"><svg><use href="#i-check"/></svg>Seleccionar diseño</button>
-        </div>
-      </section>
-    </div>
-
-    <section class="card mis" id="mis-disenos">
-      <header class="card__head">
-        <h2><svg><use href="#i-bookmark"/></svg>Mis diseños</h2>
-        <a class="link" href="#mis-disenos">Ver todos mis diseños<svg><use href="#i-arrow"/></svg></a>
+    <section class="view" data-view="mis-disenos" aria-label="Mis diseños" hidden>
+      <header class="view__head">
+        <h1>Mis diseños</h1>
+        <p>Las propuestas que guardaste desde Resultados.</p>
       </header>
-      <div class="mis__grid" id="misGrid"></div>
+      <section class="card mis">
+        <div class="chips" id="misChips" role="tablist" aria-label="Filtrar por categoría"></div>
+        <div class="mis__grid" id="misGrid"></div>
+        <p class="vacio" id="misVacio" hidden></p>
+      </section>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>
