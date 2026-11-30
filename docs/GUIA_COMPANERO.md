@@ -2,7 +2,7 @@
 
 Esta guía es para quien tiene el modelo **MotifLoRA-Sikka C** y la GPU: la laptop con WSL2 Ubuntu, RTX 5060 y el proyecto `ModelosGenerativos`.
 
-Al terminar, la web de Kantu genera imágenes reales con el LoRA C, y se puede abrir desde la misma laptop o, con un enlace temporal, desde otra PC.
+Al terminar, la web de Kantu funciona en tu laptop generando imágenes reales con el LoRA C.
 
 ---
 
@@ -90,32 +90,11 @@ python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 - La terminal muestra cada imagen generada y cuánto tardó.
 - Para detenerlo: `Ctrl + C`.
 
-## 7. Abrir la web desde otra PC (opcional, gratis)
-
-Se usa un **túnel rápido de Cloudflare**: no requiere cuenta ni dominio. La dirección cambia cada vez que lo arrancas.
-
-1. Instala `cloudflared` (solo la primera vez):
-   ```bash
-   wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-   sudo dpkg -i cloudflared-linux-amd64.deb
-   ```
-2. **Pon una clave** de al menos 8 caracteres en `backend/.env`, para que solo el equipo pueda generar, y reinicia el servidor:
-   ```ini
-   KANTU_CLAVE=una-clave-que-elijan
-   ```
-3. Con el servidor corriendo, en **otra terminal**:
-   ```bash
-   cloudflared tunnel --url http://localhost:8000
-   ```
-4. Aparecerá una dirección como `https://palabras-al-azar.trycloudflare.com`. Compártela: al abrirla, la web pide la clave una sola vez.
-
-La web funciona mientras la laptop esté encendida y las dos terminales (servidor y túnel) sigan abiertas.
-
-## 8. Fotos de referencia (opcional)
+## 7. Fotos de referencia (opcional)
 
 Copia hasta 4 fotos reales de cada motivo en `backend/referencias/<id>/`, por ejemplo `backend/referencias/burung/1.jpg`. Aparecen en Categorías y en Crear propuesta con la etiqueta «Tejido real».
 
-## 9. Dónde queda cada cosa
+## 8. Dónde queda cada cosa
 
 | Qué | Dónde |
 |---|---|
@@ -125,7 +104,7 @@ Copia hasta 4 fotos reales de cada motivo en `backend/referencias/<id>/`, por ej
 
 Para repetir una imagen exacta, busca su línea en `registro.jsonl` y usa la misma semilla, pasos y CFG.
 
-## 10. Cómo se traduce lo que elige la empresa
+## 9. Cómo se traduce lo que elige la empresa
 
 | En la web | Al modelo |
 |---|---|
@@ -138,7 +117,7 @@ Para repetir una imagen exacta, busca su línea en `registro.jsonl` y usa la mis
 
 Si con 10 o 5 los resultados no salen bien, cambia esos valores en `backend/.env` y reinicia el servidor.
 
-## 11. Problemas frecuentes
+## 10. Problemas frecuentes
 
 | Síntoma | Qué revisar |
 |---|---|
@@ -146,9 +125,8 @@ Si con 10 o 5 los resultados no salen bien, cambia esos valores en `backend/.env
 | `CUDA out of memory` | Cierra otros procesos que usen la GPU, como notebooks o la app Gradio. El servidor genera una imagen a la vez. |
 | `Address already in use` | El puerto 8000 está ocupado: usa `--port 8001` y abre esa dirección. |
 | Cambié prompts o `.env` y no se nota | Reinicia el servidor con `Ctrl + C` y vuelve a arrancarlo. |
-| La dirección del túnel dejó de funcionar | Cambia cada vez que se reinicia `cloudflared`: comparte la nueva. |
 
-## 12. Pruebas automáticas (opcional)
+## 11. Pruebas automáticas (opcional)
 
 ```bash
 pip install -r backend/requirements-dev.txt

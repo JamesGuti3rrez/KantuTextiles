@@ -38,7 +38,7 @@ Abre http://127.0.0.1:8000. En modo prueba, Resultados muestra el aviso «Modo d
 
 ## Modo real (con el modelo)
 
-Se usa en el equipo con GPU NVIDIA donde está el LoRA C. Los pasos completos, incluido cómo abrir la web desde otra PC con un túnel gratuito, están en **[docs/GUIA_COMPANERO.md](docs/GUIA_COMPANERO.md)**.
+Se usa en el equipo con GPU NVIDIA donde está el LoRA C. Los pasos completos están en **[docs/GUIA_COMPANERO.md](docs/GUIA_COMPANERO.md)**.
 
 Resumen: copiar `backend/.env.example` a `backend/.env`, poner `KANTU_MODO=real` y la ruta del LoRA en `KANTU_LORA`, y arrancar igual que arriba.
 
