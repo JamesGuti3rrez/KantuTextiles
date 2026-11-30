@@ -85,6 +85,10 @@ class VentanaPorIp:
             self._vigentes(cliente, ahora)
             self._marcas.setdefault(cliente, deque()).append(ahora)
 
+    def limpiar(self, cliente: str) -> None:
+        with self._lock:
+            self._marcas.pop(cliente, None)
+
     def permitir(self, cliente: str) -> bool:
         """Registra el evento si hay cupo; devuelve False si ya se alcanzó el máximo."""
         with self._lock:
@@ -159,6 +163,7 @@ def create_app(ajustes: Ajustes | None = None, generador: Generador | None = Non
         if not secrets.compare_digest(request.headers.get("x-kantu-clave", ""), ajustes.clave):
             claves_fallidas.registrar(ip)
             raise HTTPException(status_code=401, detail="Se necesita la clave de acceso.")
+        claves_fallidas.limpiar(ip)  # un acierto borra los errores previos (p. ej. un typo)
 
     @app.get("/api/health")
     def salud():
