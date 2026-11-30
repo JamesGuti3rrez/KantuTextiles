@@ -189,15 +189,15 @@ def test_bloquea_tras_muchas_claves_incorrectas(ajustes):
         assert r.status_code == 429  # ni con la correcta, hasta que pase la ventana
 
 
-def test_acierto_borra_los_errores_previos(ajustes):
+def test_un_acierto_no_borra_los_errores(ajustes):
+    # Los errores solo caducan con el tiempo: acertar la clave no reinicia el contador
     ajustes.clave = "telar-2026"
     with TestClient(create_app(ajustes)) as c:
         for _ in range(9):
             c.get("/api/designs", headers={"X-Kantu-Clave": "mala"})
         assert c.get("/api/designs", headers={"X-Kantu-Clave": "telar-2026"}).status_code == 200
-        for _ in range(9):  # el contador volvió a cero: 9 errores más no bloquean
-            c.get("/api/designs", headers={"X-Kantu-Clave": "mala"})
-        assert c.get("/api/designs", headers={"X-Kantu-Clave": "telar-2026"}).status_code == 200
+        c.get("/api/designs", headers={"X-Kantu-Clave": "mala"})
+        assert c.get("/api/designs", headers={"X-Kantu-Clave": "telar-2026"}).status_code == 429
 
 
 def test_encabezado_de_ip_falso_no_salta_el_limite(ajustes):
