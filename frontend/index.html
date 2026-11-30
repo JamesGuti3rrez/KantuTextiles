@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kantu Textiles · Tradición que inspira</title>
+  <title>Kantu Textiles · Generador de motivos de Sikka</title>
+  <meta name="description" content="Genera propuestas de motivos textiles inspirados en los tejidos de Sikka (Indonesia).">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/fonts.css?v=2">
-  <link rel="stylesheet" href="css/styles.css?v=14">
+  <link rel="stylesheet" href="css/styles.css?v=20">
 </head>
 <body>
   <!-- Iconos -->
@@ -16,6 +18,11 @@
         <stop offset=".55" stop-color="#e4a55c"/>
         <stop offset="1" stop-color="#c98543"/>
       </linearGradient>
+      <!-- Tramas tipo ikat para el muestrario de "¿Cuántas propuestas?" -->
+      <pattern id="tela-vino" width="6" height="8" patternUnits="userSpaceOnUse"><rect width="6" height="8" fill="#7a0c1b"/><path d="M3 1 5 4 3 7 1 4Z" fill="#e4a55c"/><rect y="0" width="6" height=".8" fill="#f1dccb" opacity=".7"/></pattern>
+      <pattern id="tela-indigo" width="6" height="8" patternUnits="userSpaceOnUse"><rect width="6" height="8" fill="#233050"/><path d="M3 1 5 4 3 7 1 4Z" fill="#f1dccb"/><rect y="0" width="6" height=".8" fill="#d98a2c" opacity=".8"/></pattern>
+      <pattern id="tela-oro" width="6" height="8" patternUnits="userSpaceOnUse"><rect width="6" height="8" fill="#d98a2c"/><path d="M3 1 5 4 3 7 1 4Z" fill="#7a0c1b"/><rect y="0" width="6" height=".8" fill="#233050" opacity=".7"/></pattern>
+      <pattern id="tela-crudo" width="6" height="8" patternUnits="userSpaceOnUse"><rect width="6" height="8" fill="#f1dccb"/><path d="M3 1 5 4 3 7 1 4Z" fill="#7a0c1b"/><rect y="0" width="6" height=".8" fill="#233050" opacity=".6"/></pattern>
     </defs>
     <symbol id="logo" viewBox="-22 -22 144 144">
       <g transform="rotate(45 50 50)">
@@ -26,7 +33,6 @@
       </g>
     </symbol>
     <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
     <symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-chev-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-chev-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
@@ -45,12 +51,18 @@
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></symbol>
     <symbol id="i-sparkles" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3.5 11.8 9 17 10.8 11.8 12.6 10 18l-1.8-5.4L3 10.8 8.2 9z"/><path d="M18 2.5l.8 2.2 2.2.8-2.2.8L18 8.5l-.8-2.2-2.2-.8 2.2-.8zM18.5 15l.6 1.6 1.6.6-1.6.6-.6 1.7-.6-1.7-1.6-.6 1.6-.6z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".7" fill="currentColor"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </svg>
 
   <aside class="sidebar">
     <div class="brand">
       <svg class="brand__logo" fill="url(#oro)" color="#e4a55c"><use href="#logo"/></svg>
-      <div class="brand__name">Kantu<br>Textiles</div>
+      <div class="brand__name">Kantu <br>Textiles</div>
       <div class="brand__tag">Tradición que inspira</div>
     </div>
     <nav class="nav">
@@ -68,15 +80,6 @@
         <svg><use href="#i-search"/></svg>
         <input type="search" id="buscar" placeholder="Buscar categorías o diseños..." autocomplete="off">
       </label>
-
-      <div class="userbar">
-        <button class="userbar__bell" type="button" aria-label="Notificaciones"><svg><use href="#i-bell"/></svg></button>
-        <span class="userbar__sep"></span>
-        <button class="userbar__user" type="button" aria-label="Cuenta">
-          <span class="avatar">JD</span>
-          <svg><use href="#i-chev-down"/></svg>
-        </button>
-      </div>
     </div>
 
     <section class="view" data-view="inicio" aria-label="Inicio">
@@ -84,8 +87,8 @@
         <div class="hero__img" aria-hidden="true"></div>
 
         <div class="hero__text">
-          <h1>Diseña, crea e innova<br><small>con la tradición textil</small></h1>
-          <p>Explora nuestra colección de motivos y genera nuevos<br>diseños con el poder de la IA.</p>
+          <h1>Diseña, crea e innova<br><small>con los motivos de Sikka</small></h1>
+          <p>Genera propuestas de motivos textiles inspirados en <br>los tejidos de Sikka (Indonesia) con inteligencia artificial.</p>
         </div>
       </section>
 
@@ -95,23 +98,31 @@
             <h2><svg><use href="#i-wand"/></svg>Crear propuesta</h2>
           </header>
           <div class="crear__body">
-            <div class="crear__foto"><img src="assets/img/propuesta.jpg" alt="Textiles y paleta de colores"></div>
+            <figure class="crear__foto" id="refFoto"></figure>
             <form class="crear__form" id="formPropuesta">
-              <label class="field__label" for="selCategoria">Selecciona una categoría</label>
-              <div class="select" id="selCategoria" tabindex="0" role="button" aria-haspopup="listbox">
-                <span class="select__value">Chaska</span>
-                <svg class="select__chev"><use href="#i-chev-down"/></svg>
-                <ul class="select__menu" role="listbox"></ul>
+              <div class="campo">
+                <label class="field__label" for="selCategoria">Motivo</label>
+                <div class="select" id="selCategoria" tabindex="0" role="button" aria-haspopup="listbox">
+                  <span class="select__value"></span>
+                  <svg class="select__chev"><use href="#i-chev-down"/></svg>
+                  <ul class="select__menu" role="listbox"></ul>
+                </div>
+                <p class="cat-desc" id="catDesc"></p>
               </div>
-
-              <label class="field__label" for="idea">Describe tu idea (opcional)</label>
-              <textarea id="idea" class="textarea" placeholder="Ej. Un patrón geométrico con tonos tierra..."></textarea>
-
-              <span class="field__label">Paleta de colores</span>
-              <div class="palette" id="paleta" role="group" aria-label="Paleta de colores"></div>
-
-              <button class="btn btn--primary btn--block" type="submit">
-                <svg><use href="#i-sparkles"/></svg>Generar propuesta<svg class="btn__arrow"><use href="#i-arrow"/></svg>
+              <div class="campo">
+                <span class="field__label">¿Cuántas propuestas?</span>
+                <div class="cantidades" id="cantidad" role="radiogroup" aria-label="Cuántas propuestas"></div>
+              </div>
+              <div class="campo">
+                <span class="field__label">Estilo</span>
+                <div class="seg seg--3" id="estilo" role="radiogroup" aria-label="Estilo">
+                  <button type="button" class="seg__btn" data-v="fiel" title="Se parece más al motivo tradicional">Fiel al motivo</button>
+                  <button type="button" class="seg__btn is-on" data-v="equilibrado" title="Recomendado">Equilibrado</button>
+                  <button type="button" class="seg__btn" data-v="creativo" title="Más variedad e ideas nuevas">Más creativo</button>
+                </div>
+              </div>
+              <button class="btn btn--primary btn--block" type="submit" id="btnGenerar">
+                <svg class="btn__chispa"><use href="#i-sparkles"/></svg><span id="btnGenerarTxt">Generar propuestas</span>
               </button>
             </form>
           </div>
@@ -125,13 +136,14 @@
               <button type="button" class="toggle__btn" data-vista="lista"><svg><use href="#i-list"/></svg>Vista en lista</button>
             </div>
           </header>
-          <div class="results" id="results"></div>
+          <div class="results" id="results" aria-live="polite"></div>
+          <div class="error-panel" id="errorPanel" hidden></div>
           <div class="results__actions">
-            <p class="results__sel" id="selInfo" aria-live="polite">Propuesta 1 seleccionada</p>
+            <p class="aviso-prueba" id="avisoPrueba" hidden>Modo de prueba: imágenes de ejemplo</p>
             <div class="results__btns">
-              <button type="button" class="btn btn--ghost" id="btnDetalle"><svg><use href="#i-eye"/></svg>Ver detalle</button>
-              <button type="button" class="btn btn--ghost" id="btnGuardar"><svg><use href="#i-bookmark"/></svg>Guardar</button>
-              <button type="button" class="btn btn--primary btn--select" id="btnSeleccionar"><svg><use href="#i-check"/></svg>Seleccionar diseño</button>
+              <button type="button" class="btn btn--ghost" id="btnDetalle" disabled><svg><use href="#i-eye"/></svg>Ver en grande</button>
+              <button type="button" class="btn btn--ghost" id="btnGuardar" disabled><svg><use href="#i-bookmark"/></svg>Guardar</button>
+              <button type="button" class="btn btn--primary btn--select" id="btnPng" disabled><svg><use href="#i-download"/></svg>Descargar imagen</button>
             </div>
           </div>
         </section>
@@ -141,17 +153,17 @@
     <section class="view" data-view="categorias" aria-label="Categorías" hidden>
       <header class="view__head">
         <h1>Categorías</h1>
-        <p>Las tres iconografías textiles de Chinchero con las que aprende el modelo. Elige una para crear una propuesta.</p>
+        <p>Los siete motivos textiles de Sikka (Indonesia) que conoce el generador, con fotos de tejidos reales. Elige uno para crear una propuesta.</p>
       </header>
       <div class="fichas" id="fichas"></div>
       <p class="vacio" id="catsVacio" hidden>No hay categorías que coincidan</p>
-      <p class="creditos">Fotografías: dataset CHINTEXDB-PERU28 (Mendeley Data), licencia CC BY 4.0.</p>
+      <p class="creditos">Fotografías de referencia: colección Motif-Sikka-ROI v2.</p>
     </section>
 
     <section class="view" data-view="mis-disenos" aria-label="Mis diseños" hidden>
       <header class="view__head">
         <h1>Mis diseños</h1>
-        <p>Las propuestas que guardaste desde Resultados.</p>
+        <p>Las propuestas generadas por IA que guardaste desde Resultados.</p>
       </header>
       <section class="card mis">
         <div class="chips" id="misChips" role="tablist" aria-label="Filtrar por categoría"></div>
@@ -161,7 +173,33 @@
     </section>
   </main>
 
+  <dialog class="detalle" id="detalle">
+    <div class="detalle__img"><img id="detImg" alt=""><span class="etq etq--ia">Generada por IA</span></div>
+    <div class="detalle__info">
+      <button type="button" class="detalle__cerrar" id="detCerrar" aria-label="Cerrar"><svg><use href="#i-x"/></svg></button>
+      <h2 id="detTitulo"></h2>
+      <p class="detalle__desc" id="detDesc"></p>
+      <dl class="params" id="detParams"></dl>
+      <div class="detalle__btns">
+        <button type="button" class="btn btn--primary" id="detPng"><svg><use href="#i-download"/></svg>Descargar imagen</button>
+        <button type="button" class="btn btn--ghost" id="detGuardar"><svg><use href="#i-bookmark"/></svg>Guardar en Mis diseños</button>
+        <button type="button" class="btn btn--ghost" id="detVariante"><svg><use href="#i-refresh"/></svg>Crear otra de este motivo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="clave" id="clave">
+    <form id="claveForm">
+      <h2>Clave de acceso</h2>
+      <p>Para usar el generador desde esta dirección, escribe la clave que te dio el equipo.</p>
+      <input type="password" id="claveInput" autocomplete="current-password" aria-label="Clave de acceso">
+      <p class="clave__error" id="claveError" aria-live="polite"></p>
+      <button class="btn btn--primary" type="submit">Entrar</button>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/config.js?v=20"></script>
+  <script src="js/app.js?v=20"></script>
 </body>
 </html>

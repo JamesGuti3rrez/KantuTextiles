@@ -1,0 +1,9 @@
+# Solo para el modo real (equipo con GPU NVIDIA). Si ya tienes el .venv del proyecto
+# ModelosGenerativos con estas librerías, no hace falta reinstalarlas.
+# torch: instalar la versión con CUDA que corresponda a tu GPU (ver https://pytorch.org)
+torch
+diffusers>=0.27
+transformers>=4.38
+peft>=0.10
+accelerate>=0.27
+safetensors

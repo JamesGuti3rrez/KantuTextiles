@@ -1,60 +1,163 @@
-// Kantu Textiles — interfaz (datos de demostración hasta conectar el modelo entrenado)
+// Kantu Textiles — web del generador de motivos de Sikka.
+// Habla con el backend (backend/app/main.py): /api/categories, /api/health, /api/generate, /api/designs.
 (() => {
-  const IMG = 'assets/img/';
-  // Iconografías con las que se entrena el modelo (dataset CHINTEXDB-PERU28)
-  const CATEGORIAS = [
-    { id: 'chaska', nombre: 'Chaska', significado: 'Estrella', muestras: 4206, carpeta: 'Chaska', fotos: [1, 2, 3, 4, 5, 6] },
-    { id: 'churu', nombre: 'Churu', significado: 'Caracol', muestras: 5879, carpeta: 'Churu', fotos: [1, 2, 3, 4, 5, 6] },
-    { id: 'chilichili', nombre: 'ChiliChili', significado: null, muestras: 2754, carpeta: 'ChiliChili', fotos: [1, 2, 3, 4, 5, 6] },
-  ];
-  const catPor = (id) => CATEGORIAS.find((c) => c.id === id);
-  // Recortes de las fotos originales del dataset (720 px), en assets/img/categorias/
-  const muestrasDe = (id) => { const c = catPor(id); return c ? c.fotos.map((n) => IMG + 'categorias/' + c.carpeta + '/' + c.id + '-' + n + '.jpg') : []; };
+  'use strict';
 
-  // Imágenes de referencia para ver cómo quedaría la web: reemplazar por lo que genere el modelo
-  function demoResultados(cat) {
-    return Array.from({ length: 8 }, (_, i) => ({ id: 'res-' + i, src: IMG + 'res-' + (i + 1) + '.jpg', categoria: cat }));
-  }
-  const MIS_DISENOS = ['chaska', 'churu', 'chilichili', 'chaska', 'churu', 'chilichili']
-    .map((cat, n) => ({ id: 'mis-' + n, src: IMG + 'mis-' + (n + 1) + '.jpg', categoria: cat }));
+  const API = String(window.KANTU_API || '').replace(/\/+$/, '');
+  // Respaldo por si la API no responde al abrir la página (la lista real viene de /api/categories)
+  const CATEGORIAS_RESPALDO = [
+    { id: 'burung', nombre: 'Burung', descripcion: 'Aves estilizadas, ramas y flores.', tipo: 'Figurativo', fotos: [] },
+    { id: 'manu_ata_bian', nombre: 'Manu Ata Bian', descripcion: 'Figuras humanas estilizadas, con brazos extendidos.', tipo: 'Figurativo', fotos: [] },
+    { id: 'ruha', nombre: 'Ruha', descripcion: 'Ciervos con cornamenta y elementos florales.', tipo: 'Figurativo', fotos: [] },
+    { id: 'medeng_laa_waler', nombre: 'Medeng Laa Waler', descripcion: 'Columnas y medallones ovalados.', tipo: 'Geométrico', fotos: [] },
+    { id: 'medeng_talin', nombre: 'Medeng Talin', descripcion: 'Retícula densa de flores, cruces y rosetas.', tipo: 'Geométrico', fotos: [] },
+    { id: 'medeng_turan_rua', nombre: 'Medeng Turan Rua', descripcion: 'Rombo o diamante central con ornamentos geométricos.', tipo: 'Geométrico', fotos: [] },
+    { id: 'sese_weor', nombre: 'Sese Weor', descripcion: 'Figuras angulares con ganchos, peines y zigzags.', tipo: 'Geométrico', fotos: [] },
+  ];
+  const ESTILOS = { fiel: 'Fiel al motivo', equilibrado: 'Equilibrado', creativo: 'Más creativo' };
+  const CANTIDADES = [4, 8, 12, 16];
+  // Tiempo estimado por imagen (s) hasta medir el real; sirve para que la barra del botón avance de forma pareja
+  const ESTIMADO_INICIAL = { prueba: 1, real: 4 };
+
+  let CATEGORIAS = CATEGORIAS_RESPALDO;
+  const catPor = (id) => CATEGORIAS.find((c) => c.id === id) || { id, nombre: id, descripcion: '', tipo: '', fotos: [] };
 
   const estado = {
-    categoria: 'chaska',
-    resultados: demoResultados('chaska'),
-    seleccionado: 'res-0',
+    categoria: CATEGORIAS[0].id,
+    cantidad: 4,
+    estilo: 'equilibrado',
+    servidor: { estado: 'cargando', modo: null },
+    resultados: [],
+    seleccionado: null,
     favoritos: new Set(),
-    colores: new Set(),
-    misDisenos: MIS_DISENOS.slice(),
+    misDisenos: [],
+    misCargados: null, // null: cargando · true: listo · false: no se pudo
+    filtroMis: 'todas',
+    busquedaMis: '',
+    generando: false,
+    segundosPorImagen: null,
   };
+  let seq = 0;
 
+  /* ---------- utilidades ---------- */
   const $ = (s, el = document) => el.querySelector(s);
   const icon = (id) => '<svg><use href="#' + id + '"/></svg>';
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const url = (ruta) => (/^https?:/i.test(ruta) ? ruta : API + ruta);
   const toastEl = $('#toast');
   let toastT;
-  const toast = (msg) => {
+  function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('is-on');
     clearTimeout(toastT);
-    toastT = setTimeout(() => toastEl.classList.remove('is-on'), 2200);
-  };
+    toastT = setTimeout(() => toastEl.classList.remove('is-on'), 2800);
+  }
+  const fechaCorta = (d) => d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+  const fechaLarga = (d) => d.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
+  const desdeApi = (d) => ({ id: d.id, src: url(d.image_url), categoria: d.category, estilo: d.style, semilla: d.seed, fecha: new Date(d.created_at) });
 
-  /* ---- Vista Categorías ---- */
+  /* ---------- cliente de la API ---------- */
+  class ErrorApi extends Error {
+    constructor(tipo, status, mensaje) { super(mensaje); this.tipo = tipo; this.status = status; }
+  }
+  const claveGuardada = () => localStorage.getItem('kantu.clave') || '';
+
+  async function api(ruta, opciones = {}, intento = 0) {
+    const headers = {};
+    if (opciones.body) headers['Content-Type'] = 'application/json';
+    if (claveGuardada()) headers['X-Kantu-Clave'] = claveGuardada();
+    let r;
+    try {
+      r = await fetch(API + ruta, { ...opciones, headers });
+    } catch {
+      throw new ErrorApi('sin-conexion', 0, 'No se pudo conectar con el generador.');
+    }
+    if (r.status === 401 && intento < 3) {
+      const habiaClave = Boolean(claveGuardada());
+      if (habiaClave) localStorage.removeItem('kantu.clave');
+      if (await pedirClave(habiaClave)) return api(ruta, opciones, intento + 1);
+      throw new ErrorApi('clave', 401, 'Se necesita la clave de acceso.');
+    }
+    if (!r.ok) {
+      let detalle = '';
+      try { detalle = (await r.json()).detail; } catch { /* respuesta sin JSON */ }
+      throw new ErrorApi('http', r.status, typeof detalle === 'string' ? detalle : '');
+    }
+    return r.status === 204 ? null : r.json();
+  }
+
+  // Clave de acceso: solo aparece si el servidor la exige (KANTU_CLAVE)
+  let promesaClave = null;
+  function pedirClave(huboError) {
+    if (promesaClave) return promesaClave;
+    const dlg = $('#clave'), form = $('#claveForm'), input = $('#claveInput');
+    $('#claveError').textContent = huboError ? 'La clave no es correcta.' : '';
+    input.value = '';
+    promesaClave = new Promise((resolver) => {
+      const enviar = (e) => {
+        e.preventDefault();
+        const valor = input.value.trim();
+        if (!valor) { $('#claveError').textContent = 'Escribe la clave.'; return; }
+        localStorage.setItem('kantu.clave', valor);
+        cerrar(true);
+      };
+      const cancelar = () => cerrar(false);
+      function cerrar(ok) {
+        form.removeEventListener('submit', enviar);
+        dlg.removeEventListener('cancel', cancelar);
+        if (dlg.open) dlg.close();
+        promesaClave = null;
+        resolver(ok);
+      }
+      form.addEventListener('submit', enviar);
+      dlg.addEventListener('cancel', cancelar);
+      dlg.showModal();
+      input.focus();
+    });
+    return promesaClave;
+  }
+
+  /* ---------- estado del generador ---------- */
+  let revisionPendiente = null;
+  async function revisarServidor() {
+    clearTimeout(revisionPendiente);
+    try {
+      estado.servidor = await api('/api/health');
+    } catch {
+      estado.servidor = { estado: 'sin-conexion', modo: null };
+    }
+    $('#avisoPrueba').hidden = estado.servidor.modo !== 'prueba';
+    actualizarBoton();
+    // Mientras el modelo carga (unos segundos en la GPU), se vuelve a preguntar
+    if (estado.servidor.estado === 'cargando') revisionPendiente = setTimeout(revisarServidor, 2500);
+  }
+
+  /* ---------- Categorías ---------- */
   const fichas = $('#fichas');
-  fichas.innerHTML = CATEGORIAS.map((c) => `
-    <article class="card ficha" data-id="${c.id}">
-      <div class="ficha__info">
-        <h2 class="ficha__nombre">${c.nombre}</h2>
-        ${c.significado ? `<p class="ficha__significado">Significa <b>${c.significado}</b></p>` : ''}
-        <p class="ficha__muestras">${c.muestras.toLocaleString('en-US')} muestras</p>
-        <button type="button" class="btn btn--primary ficha__crear" data-crear="${c.id}">${icon('i-sparkles')}Crear con ${c.nombre}${icon('i-arrow')}</button>
-      </div>
-      <div class="ficha__tira">${muestrasDe(c.id).map((src) => `<img src="${src}" alt="Tejido con iconografía ${c.nombre}" loading="lazy">`).join('')}</div>
-    </article>`).join('');
+  const refPlaceholder = (c, n = '') => '<div class="ref-ph"><span>' + esc(c.nombre + n) + '</span><small>Foto real del tejido<br>(pendiente)</small></div>';
+  const refFoto = (c, i = 0, n = '') => (c.fotos && c.fotos[i])
+    ? '<img class="ref-img" src="' + esc(url(c.fotos[i])) + '" alt="Tejido real ' + esc(c.nombre) + '" loading="lazy">'
+    : refPlaceholder(c, n);
+
+  function renderFichas() {
+    fichas.innerHTML = CATEGORIAS.map((c) => `
+      <article class="card ficha" data-id="${esc(c.id)}">
+        <div class="ficha__info">
+          <h2 class="ficha__nombre">${esc(c.nombre)}</h2>
+          <p class="ficha__significado">${esc(c.descripcion)}</p>
+          <p class="ficha__tags"><span class="tag">${esc(c.tipo)}</span></p>
+          <button type="button" class="btn btn--primary ficha__crear" data-crear="${esc(c.id)}">${icon('i-sparkles')}Crear con ${esc(c.nombre)}${icon('i-arrow')}</button>
+        </div>
+        <div class="ficha__tira">${[1, 2, 3, 4].map((n) => '<div class="ref">' + refFoto(c, n - 1, ' · ' + n) + '</div>').join('')}</div>
+      </article>`).join('');
+  }
   function filtrarFichas(texto = '') {
     const t = texto.trim().toLowerCase();
     let visibles = 0;
     fichas.querySelectorAll('.ficha').forEach((el) => {
-      const ok = !t || catPor(el.dataset.id).nombre.toLowerCase().includes(t);
+      const c = catPor(el.dataset.id);
+      const ok = !t || (c.nombre + ' ' + c.descripcion).toLowerCase().includes(t);
       el.hidden = !ok;
       if (ok) visibles++;
     });
@@ -67,16 +170,20 @@
     irA('inicio');
   });
 
-  /* ---- Selector de categoría ---- */
+  /* ---------- Formulario ---------- */
   const sel = $('#selCategoria');
   const menu = $('.select__menu', sel);
-  menu.innerHTML = CATEGORIAS.map((c) => `
-    <li role="option" data-id="${c.id}">${c.nombre}</li>`).join('');
+  function renderMenu() {
+    menu.innerHTML = CATEGORIAS.map((c) => '<li role="option" data-id="' + esc(c.id) + '"><b>' + esc(c.nombre) + '</b><small>' + esc(c.descripcion) + '</small></li>').join('');
+  }
   function elegirCategoria(id) {
+    if (!CATEGORIAS.some((c) => c.id === id)) return;
     const c = catPor(id);
-    if (!c) return;
     estado.categoria = id;
-    $('.select__value', sel).textContent = c.nombre;    menu.querySelectorAll('li').forEach((li) => li.setAttribute('aria-selected', String(li.dataset.id === id)));
+    $('.select__value', sel).textContent = c.nombre;
+    menu.querySelectorAll('li').forEach((li) => li.setAttribute('aria-selected', String(li.dataset.id === id)));
+    $('#catDesc').textContent = c.descripcion;
+    $('#refFoto').innerHTML = refFoto(c) + '<span class="etq etq--real">Tejido real</span>';
   }
   sel.addEventListener('click', (e) => {
     const li = e.target.closest('li');
@@ -84,91 +191,106 @@
     sel.classList.toggle('is-open', !li && !sel.classList.contains('is-open'));
   });
   sel.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll('li')];
+    const i = items.findIndex((li) => li.dataset.id === estado.categoria);
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sel.classList.toggle('is-open'); }
     if (e.key === 'Escape') sel.classList.remove('is-open');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const siguiente = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+      if (siguiente) elegirCategoria(siguiente.dataset.id);
+    }
   });
   document.addEventListener('click', (e) => { if (!sel.contains(e.target)) sel.classList.remove('is-open'); });
 
-  /* ---- Paleta ----
-     Clic en un color: lo marca o desmarca para la propuesta. La × lo quita de la paleta.
-     El selector nativo vive dentro del botón + para que el navegador lo abra junto a él. */
-  const MAX_COLORES = 8;
-  estado.paleta = [
-    { c: '#7b0f20', nombre: 'Granate' },
-    { c: '#233050', nombre: 'Azul índigo' },
-    { c: '#f1dccb', nombre: 'Crudo' },
-    { c: '#d98a2c', nombre: 'Ocre' },
-    { c: '#5e5b33', nombre: 'Oliva' },
-  ];
-  const paleta = $('#paleta');
-  function renderPaleta() {
-    paleta.innerHTML = estado.paleta.map((p) => {
-      const on = estado.colores.has(p.c);
-      return `
-      <span class="swatch-wrap">
-        <button type="button" class="swatch ${on ? 'is-on' : ''}" style="--c:${p.c}" data-c="${p.c}" aria-pressed="${on}" aria-label="${p.nombre}" title="${p.nombre}"></button>
-        <button type="button" class="swatch__quitar" data-quitar="${p.c}" aria-label="Quitar ${p.nombre}">${icon('i-plus')}</button>
-      </span>`;
-    }).join('') + `
-      <label class="swatch swatch--add" aria-label="Agregar color" title="Agregar color" ${estado.paleta.length >= MAX_COLORES ? 'hidden' : ''}>
-        ${icon('i-plus')}<input type="color" class="swatch__input" value="#b5651d" aria-label="Elegir color">
-      </label>`;
+  const cantEl = $('#cantidad');
+  cantEl.innerHTML = CANTIDADES.map((n) => '<button type="button" class="cant" role="radio" data-v="' + n + '" aria-label="' + n + ' propuestas"><b>' + n + '</b></button>').join('');
+  function renderCantidad() {
+    cantEl.querySelectorAll('.cant').forEach((b) => {
+      const on = Number(b.dataset.v) === estado.cantidad;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
   }
-  paleta.addEventListener('click', (e) => {
-    const quitar = e.target.closest('[data-quitar]');
-    if (quitar) {
-      estado.paleta = estado.paleta.filter((p) => p.c !== quitar.dataset.quitar);
-      estado.colores.delete(quitar.dataset.quitar);
-      renderPaleta();
-      return;
-    }
-    const b = e.target.closest('.swatch[data-c]');
+  cantEl.addEventListener('click', (e) => {
+    const b = e.target.closest('.cant');
+    if (!b || estado.generando) return;
+    estado.cantidad = Number(b.dataset.v);
+    renderCantidad();
+  });
+  $('#estilo').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg__btn');
     if (!b) return;
-    const c = b.dataset.c;
-    estado.colores.has(c) ? estado.colores.delete(c) : estado.colores.add(c);
-    b.classList.toggle('is-on', estado.colores.has(c));
-    b.setAttribute('aria-pressed', String(estado.colores.has(c)));
+    estado.estilo = b.dataset.v;
+    $('#estilo').querySelectorAll('.seg__btn').forEach((x) => x.classList.toggle('is-on', x === b));
   });
-  // 'change' llega una sola vez, al cerrar el selector; 'input' llega en cada arrastre
-  paleta.addEventListener('change', (e) => {
-    if (!e.target.matches('.swatch__input')) return;
-    const c = e.target.value.toLowerCase();
-    if (!/^#[0-9a-f]{6}$/.test(c)) return;
-    if (!estado.paleta.some((p) => p.c === c)) {
-      if (estado.paleta.length >= MAX_COLORES) return;
-      estado.paleta.push({ c, nombre: 'Color ' + c });
-    }
-    estado.colores.add(c);
-    renderPaleta();
-  });
-  renderPaleta();
 
-  /* ---- Resultados ---- */
+  /* ---------- Resultados ---------- */
   const results = $('#results');
+  const errorPanel = $('#errorPanel');
+  const DIBUJO = '<svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true">' +
+    '<path class="t1" pathLength="1" d="M50 12 88 50 50 88 12 50Z"/>' +
+    '<path class="t2" pathLength="1" d="M50 28 72 50 50 72 28 50Z"/>' +
+    '<path class="t3" pathLength="1" d="M50 41 59 50 50 59 41 50Z"/>' +
+    '<path class="t4" pathLength="1" d="M50 0v8M50 92v8M0 50h8M92 50h8"/>' +
+    '<path class="t5" pathLength="1" d="M31 31 37 37M69 31 63 37M31 69 37 63M69 69 63 63"/></svg>';
+  const actual = () => estado.resultados.find((r) => r.id === estado.seleccionado && !r.pendiente);
+
   function renderResultados() {
-    results.innerHTML = estado.resultados.map((r, i) => `
-      <div class="result ${r.id === estado.seleccionado ? 'is-selected' : ''}" data-id="${r.id}" role="button" tabindex="0">
-        <img src="${r.src}" alt="Propuesta ${i + 1}">
-        <span class="result__info"><b>Propuesta ${i + 1}</b><small>${catPor(r.categoria).nombre}</small></span>
-        <button type="button" class="fav ${estado.favoritos.has(r.id) ? 'is-on' : ''}" data-fav="${r.id}" aria-label="Favorito">${icon('i-heart')}</button>
-        <span class="badge">${icon('i-check')}</span>
-      </div>`).join('');
-    const idx = estado.resultados.findIndex((r) => r.id === estado.seleccionado);
-    $('#selInfo').textContent = idx >= 0 ? 'Propuesta ' + (idx + 1) + ' seleccionada' : 'Ninguna propuesta seleccionada';
+    errorPanel.hidden = true;
+    results.hidden = false;
+    if (!estado.resultados.length) {
+      results.innerHTML = '<p class="vacio vacio--resultados">Aún no hay propuestas. Elige un motivo y pulsa «Generar propuestas».</p>';
+    } else {
+      results.innerHTML = estado.resultados.map((r, i) => {
+        if (r.pendiente) {
+          // --t: tiempo que lleva dibujándose, para que la animación continúe (y no se reinicie) al volver a pintar
+          const t = r.creando ? ' style="--t:-' + ((performance.now() - r.inicio) / 1000).toFixed(2) + 's"' : '';
+          return '<div class="result result--cargando' + (r.creando ? ' is-creando' : '') + '" data-slot="' + esc(r.id) + '"' + t + '>' +
+            (r.creando ? DIBUJO + '<small>Tejiendo ' + r.n + ' de ' + r.total + '…</small>' : '<small>En espera</small>') + '</div>';
+        }
+        const nombre = esc(catPor(r.categoria).nombre);
+        return `
+        <div class="result ${r.id === estado.seleccionado ? 'is-selected' : ''} ${r.nuevo ? 'is-nuevo' : ''}" data-id="${esc(r.id)}" data-slot="${esc(r.id)}" role="button" tabindex="0" aria-label="Propuesta ${i + 1} de ${nombre}">
+          <img src="${esc(r.src)}" alt="Propuesta ${i + 1} de ${nombre}">
+          <span class="result__info"><b>${nombre}</b><small>${esc(ESTILOS[r.estilo] || '')}</small></span>
+          <button type="button" class="fav ${estado.favoritos.has(r.id) ? 'is-on' : ''}" data-fav="${esc(r.id)}" aria-label="Favorito">${icon('i-heart')}</button>
+          <span class="badge">${icon('i-check')}</span>
+        </div>`;
+      }).join('');
+    }
+    actualizarAcciones();
+  }
+  function actualizarAcciones() {
+    const hay = Boolean(actual());
+    ['#btnDetalle', '#btnGuardar', '#btnPng'].forEach((s) => { $(s).disabled = !hay; });
+  }
+  // Lleva la caja de Resultados hasta la propuesta indicada (solo se mueve la caja, no la página)
+  function mostrarEnResultados(id) {
+    const el = results.querySelector('[data-slot="' + id + '"]');
+    if (!el) return;
+    const rc = results.getBoundingClientRect(), re = el.getBoundingClientRect();
+    if (re.top < rc.top || re.bottom > rc.bottom) results.scrollBy({ top: re.top - rc.top - 8, behavior: 'smooth' });
+  }
+  function seleccionar(id) {
+    if (id === estado.seleccionado) return abrirDetalle();
+    estado.seleccionado = id;
+    renderResultados();
+    mostrarEnResultados(id);
   }
   results.addEventListener('click', (e) => {
     if (e.target.closest('.fav')) return;
-    const r = e.target.closest('.result');
-    if (!r) return;
-    estado.seleccionado = r.dataset.id;
-    renderResultados();
+    const r = e.target.closest('.result[data-id]');
+    if (r) seleccionar(r.dataset.id);
+  });
+  results.addEventListener('keydown', (e) => {
+    const r = e.target.closest('.result[data-id]');
+    if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); seleccionar(r.dataset.id); }
   });
   document.querySelectorAll('.toggle__btn').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.toggle__btn').forEach((x) => x.classList.toggle('is-active', x === b));
     results.classList.toggle('is-list', b.dataset.vista === 'lista');
   }));
-
-  // Favoritos (categorías y resultados)
   document.addEventListener('click', (e) => {
     const f = e.target.closest('.fav');
     if (!f) return;
@@ -178,38 +300,166 @@
     f.classList.toggle('is-on');
   });
 
-  const actual = () => estado.resultados.find((r) => r.id === estado.seleccionado);
-  $('#btnDetalle').addEventListener('click', () => { const r = actual(); if (r) window.open(r.src, '_blank'); });
+  /* ---------- Descargar, guardar, ver en grande ---------- */
+  async function descargar(r) {
+    if (!r) return;
+    const nombre = 'kantu-' + r.categoria + '-' + r.id.slice(0, 8) + '.png';
+    try {
+      const resp = await fetch(r.src);
+      if (!resp.ok) throw new Error();
+      const enlace = URL.createObjectURL(await resp.blob());
+      const a = Object.assign(document.createElement('a'), { href: enlace, download: nombre });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(enlace), 2000);
+    } catch {
+      toast('No se pudo descargar la imagen.');
+    }
+  }
+  async function guardar(r) {
+    if (!r) return;
+    if (estado.misDisenos.some((d) => d.id === r.id)) { toast('Ya está en Mis diseños'); return; }
+    try {
+      const d = await api('/api/designs', { method: 'POST', body: JSON.stringify({ image_id: r.id }) });
+      estado.misDisenos.unshift(desdeApi(d));
+      renderMis();
+      toast('Guardado en Mis diseños');
+    } catch (e) {
+      toast(e.status === 404 ? 'Esa imagen ya no está disponible.' : (e.tipo === 'clave' ? e.message : 'No se pudo guardar. Inténtalo de nuevo.'));
+    }
+  }
+  $('#btnDetalle').addEventListener('click', () => abrirDetalle());
   $('#btnGuardar').addEventListener('click', () => guardar(actual()));
-  $('#btnSeleccionar').addEventListener('click', () => { if (actual()) toast('Diseño seleccionado'); });
+  $('#btnPng').addEventListener('click', () => descargar(actual()));
 
-  /* ---- Generar propuesta ----
-     TODO: cuando el modelo esté entrenado, reemplazar por una llamada al backend, p. ej.:
-       fetch('/api/generar', { method: 'POST', body: JSON.stringify({ categoria, idea, colores }) })
-     y pintar las imágenes que devuelva. Por ahora se muestran propuestas de demostración. */
-  $('#formPropuesta').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const btn = e.submitter || $('#formPropuesta .btn');
-    btn.disabled = true;
-    results.style.opacity = '.45';
-    setTimeout(() => {
-      estado.resultados = demoResultados(estado.categoria).sort(() => Math.random() - 0.5);
-      estado.seleccionado = estado.resultados[0].id;
-      renderResultados();
-      results.style.opacity = '';
-      btn.disabled = false;
-      toast('Propuestas de demostración (el modelo aún no está conectado)');
-    }, 700);
+  const dlg = $('#detalle');
+  function abrirDetalle(r = actual()) {
+    if (!r) return;
+    const c = catPor(r.categoria);
+    dlg.dataset.id = r.id;
+    $('#detImg').src = r.src;
+    $('#detImg').alt = 'Propuesta de ' + c.nombre;
+    $('#detTitulo').textContent = c.nombre;
+    $('#detDesc').textContent = c.descripcion;
+    $('#detParams').innerHTML = [['Estilo', ESTILOS[r.estilo] || ''], ['Creada', fechaLarga(r.fecha)]]
+      .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('');
+    if (!dlg.open) dlg.showModal();
+  }
+  const detActual = () => estado.resultados.find((r) => r.id === dlg.dataset.id) || estado.misDisenos.find((r) => r.id === dlg.dataset.id);
+  $('#detCerrar').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  $('#detPng').addEventListener('click', () => descargar(detActual()));
+  $('#detGuardar').addEventListener('click', () => guardar(detActual()));
+  $('#detVariante').addEventListener('click', () => {
+    const r = detActual();
+    if (!r) return;
+    dlg.close();
+    elegirCategoria(r.categoria);
+    irA('inicio');
+    generar(1, r.estilo);
   });
 
-  /* ---- Mis diseños ---- */
+  /* ---------- Generar ---------- */
+  const btnGenerar = $('#btnGenerar');
+  function actualizarBoton(texto) {
+    const preparando = estado.servidor.estado === 'cargando';
+    btnGenerar.disabled = estado.generando || preparando;
+    $('#btnGenerarTxt').textContent = texto || (preparando ? 'Preparando el generador…' : 'Generar propuestas');
+  }
+  function mostrarError() {
+    results.hidden = true;
+    errorPanel.hidden = false;
+    ['#btnDetalle', '#btnGuardar', '#btnPng'].forEach((s) => { $(s).disabled = true; });
+    errorPanel.innerHTML = icon('i-alert') + '<h3>El generador no está disponible en este momento</h3>' +
+      '<p>No es un problema de tu diseño. Vuelve a intentarlo en unos minutos; si continúa, avisa al equipo técnico.</p>' +
+      '<button type="button" class="btn btn--ghost" id="reintentar">' + icon('i-refresh') + 'Reintentar</button>';
+    $('#reintentar').addEventListener('click', async () => {
+      await revisarServidor();
+      if (['listo', 'cargando'].includes(estado.servidor.estado)) renderResultados();
+      else toast('El generador sigue sin responder.');
+    });
+  }
+  function segundosEstimados() {
+    return estado.segundosPorImagen || ESTIMADO_INICIAL[estado.servidor.modo] || ESTIMADO_INICIAL.real;
+  }
+
+  async function generar(cantidad, estilo) {
+    if (estado.generando) return;
+    if (estado.servidor.estado === 'cargando') { toast('El generador se está preparando. Inténtalo en unos segundos.'); return; }
+    estado.generando = true;
+    cantEl.classList.add('is-bloqueada');
+    const categoria = estado.categoria;
+    const tanda = Array.from({ length: cantidad }, (_, i) => ({ id: 'p' + (seq++), pendiente: true, n: i + 1, total: cantidad }));
+    estado.resultados.forEach((r) => { r.nuevo = false; });
+    estado.resultados.unshift(...tanda);
+    btnGenerar.classList.add('is-progreso');
+    btnGenerar.style.setProperty('--p', '0%');
+    results.scrollTo({ top: 0 });
+    let hechas = 0;
+    let fallo = null;
+    for (let i = 0; i < cantidad; i++) {
+      const hueco = tanda[i];
+      hueco.creando = true;
+      hueco.inicio = performance.now();
+      actualizarBoton('Tejiendo ' + (i + 1) + ' de ' + cantidad + '…');
+      // La barra avanza hasta esta propuesta durante el tiempo que suele tardar una imagen
+      btnGenerar.style.setProperty('--dur', Math.round(segundosEstimados() * 1000) + 'ms');
+      void btnGenerar.offsetWidth;
+      btnGenerar.style.setProperty('--p', Math.round(((i + 1) / cantidad) * 100) + '%');
+      renderResultados();
+      mostrarEnResultados(hueco.id);
+      const inicio = performance.now();
+      try {
+        const d = await api('/api/generate', { method: 'POST', body: JSON.stringify({ category: categoria, style: estilo }) });
+        const seg = (performance.now() - inicio) / 1000;
+        estado.segundosPorImagen = estado.segundosPorImagen ? (estado.segundosPorImagen * 0.6 + seg * 0.4) : seg;
+        estado.resultados.forEach((r) => { r.nuevo = false; }); // solo la recién terminada aparece con animación
+        Object.assign(hueco, desdeApi(d), { pendiente: false, creando: false, nuevo: true });
+        estado.seleccionado = hueco.id;
+        hechas++;
+      } catch (e) {
+        fallo = e;
+        break;
+      }
+      renderResultados();
+      mostrarEnResultados(hueco.id);
+    }
+    if (fallo) estado.resultados = estado.resultados.filter((r) => !r.pendiente);
+    btnGenerar.classList.remove('is-progreso');
+    btnGenerar.style.setProperty('--p', '0%');
+    estado.generando = false;
+    cantEl.classList.remove('is-bloqueada');
+    actualizarBoton();
+    renderResultados();
+    if (!fallo) {
+      toast(cantidad === 1 ? 'Propuesta lista' : cantidad + ' propuestas listas');
+      return;
+    }
+    // ¿Qué pasó?
+    if (fallo.tipo === 'sin-conexion' || fallo.status === 503) {
+      await revisarServidor();
+      if (hechas === 0) mostrarError();
+      else toast('Se crearon ' + hechas + ' de ' + cantidad + '. El generador dejó de responder.');
+    } else if (fallo.status === 429) {
+      toast(fallo.message || 'Demasiadas solicitudes seguidas. Espera un momento.');
+    } else if (fallo.tipo === 'clave') {
+      toast(fallo.message);
+    } else {
+      toast(hechas ? 'Se crearon ' + hechas + ' de ' + cantidad + '. Una propuesta no se pudo crear.' : 'No se pudo crear la propuesta. Inténtalo de nuevo.');
+    }
+  }
+  $('#formPropuesta').addEventListener('submit', (e) => {
+    e.preventDefault();
+    generar(estado.cantidad, estado.estilo);
+  });
+
+  /* ---------- Mis diseños ---------- */
   const misGrid = $('#misGrid');
   const misVacio = $('#misVacio');
   const chips = $('#misChips');
-  estado.filtroMis = 'todas';
-  estado.busquedaMis = '';
-  chips.innerHTML = [{ id: 'todas', nombre: 'Todas' }, ...CATEGORIAS].map((c) =>
-    `<button type="button" class="chip" role="tab" data-filtro="${c.id}">${c.nombre}</button>`).join('');
+  function renderChips() {
+    chips.innerHTML = [{ id: 'todas', nombre: 'Todas' }, ...CATEGORIAS].map((c) =>
+      '<button type="button" class="chip" role="tab" data-filtro="' + esc(c.id) + '">' + esc(c.nombre) + '</button>').join('');
+  }
   function renderMis() {
     chips.querySelectorAll('.chip').forEach((b) => {
       const on = b.dataset.filtro === estado.filtroMis;
@@ -221,30 +471,44 @@
       (estado.filtroMis === 'todas' || d.categoria === estado.filtroMis) &&
       (!t || catPor(d.categoria).nombre.toLowerCase().includes(t)));
     misGrid.innerHTML = lista.map((d) => {
-      const nombre = catPor(d.categoria).nombre;
+      const nombre = esc(catPor(d.categoria).nombre);
       return `
-      <div class="design" data-id="${d.id}" data-cat="${d.categoria}">
-        <img src="${d.src}" alt="Diseño de ${nombre}">
+      <div class="design" data-id="${esc(d.id)}">
+        <div class="design__img"><img src="${esc(d.src)}" alt="Diseño de ${nombre}" loading="lazy"></div>
         <div class="design__foot">
-          <span class="design__cat">${nombre}</span>
+          <span class="design__cat">${nombre}<small>${fechaCorta(d.fecha)}</small></span>
           <button type="button" class="design__more" aria-label="Opciones" aria-haspopup="menu" aria-expanded="false">${icon('i-more')}</button>
         </div>
         <div class="design__menu" role="menu" hidden>
-          <button type="button" role="menuitem" data-accion="ver">${icon('i-eye')}Ver</button>
-          <a role="menuitem" data-accion="descargar" href="${d.src}" download="kantu-${d.categoria}-${d.id}.${d.src.split('.').pop()}">${icon('i-arrow')}Descargar</a>
+          <button type="button" role="menuitem" data-accion="ver">${icon('i-eye')}Ver en grande</button>
+          <button type="button" role="menuitem" data-accion="png">${icon('i-download')}Descargar imagen</button>
           <button type="button" role="menuitem" data-accion="eliminar">${icon('i-plus')}Eliminar</button>
         </div>
       </div>`;
-    }).join('') + `
-      <button type="button" class="design design--new" id="btnNuevo">${icon('i-plus')}Guardar nuevo diseño</button>`;
+    }).join('');
     misVacio.hidden = lista.length > 0;
-    misVacio.textContent = estado.misDisenos.length ? 'No hay diseños que coincidan' : 'Aún no tienes diseños guardados';
+    misVacio.textContent = estado.misCargados === null ? 'Cargando tus diseños…'
+      : estado.misCargados === false ? 'No se pudieron cargar tus diseños.'
+        : estado.misDisenos.length ? 'No hay diseños que coincidan' : 'Aún no tienes diseños guardados';
   }
-  function guardar(r) {
-    if (!r) return;
-    estado.misDisenos.unshift({ id: 'mis-' + Date.now(), src: r.src, categoria: r.categoria || estado.categoria });
+  async function cargarMisDisenos() {
+    try {
+      estado.misDisenos = (await api('/api/designs')).map(desdeApi);
+      estado.misCargados = true;
+    } catch {
+      estado.misCargados = false;
+    }
     renderMis();
-    toast('Guardado en Mis diseños');
+  }
+  async function eliminar(d) {
+    try {
+      await api('/api/designs/' + encodeURIComponent(d.id), { method: 'DELETE' });
+    } catch (e) {
+      if (e.status !== 404) { toast('No se pudo eliminar. Inténtalo de nuevo.'); return; }
+    }
+    estado.misDisenos = estado.misDisenos.filter((x) => x.id !== d.id);
+    renderMis();
+    toast('Diseño eliminado');
   }
   const cerrarMenus = () => misGrid.querySelectorAll('.design__menu').forEach((m) => {
     m.hidden = true;
@@ -257,42 +521,37 @@
     renderMis();
   });
   misGrid.addEventListener('click', (e) => {
-    if (e.target.closest('#btnNuevo')) return guardar(actual());
     const card = e.target.closest('.design[data-id]');
     if (!card) return;
     const more = e.target.closest('.design__more');
     if (more) {
-      const menu = $('.design__menu', card);
-      const abrir = menu.hidden;
+      const m = $('.design__menu', card);
+      const abrir = m.hidden;
       cerrarMenus();
-      menu.hidden = !abrir;
+      m.hidden = !abrir;
       more.setAttribute('aria-expanded', String(abrir));
       return;
     }
-    const accion = e.target.closest('[data-accion]')?.dataset.accion;
-    if (!accion) return;
     const d = estado.misDisenos.find((x) => x.id === card.dataset.id);
-    if (accion === 'ver') window.open(d.src, '_blank');
-    if (accion === 'eliminar') {
-      estado.misDisenos = estado.misDisenos.filter((x) => x !== d);
-      renderMis();
-      toast('Diseño eliminado');
-      return;
-    }
+    if (!d) return;
+    const accion = e.target.closest('[data-accion]')?.dataset.accion;
+    if (!accion) { if (e.target.closest('.design__img')) abrirDetalle(d); return; }
     cerrarMenus();
+    if (accion === 'ver') abrirDetalle(d);
+    if (accion === 'png') descargar(d);
+    if (accion === 'eliminar') eliminar(d);
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('.design')) cerrarMenus(); });
 
-  /* ---- Vistas (enrutador por hash) ---- */
+  /* ---------- Vistas (enrutador por hash) y buscador ---------- */
   const VISTAS = ['inicio', 'categorias', 'mis-disenos'];
   const vistaActual = () => { const h = location.hash.slice(1); return VISTAS.includes(h) ? h : 'inicio'; };
   const irA = (vista) => { location.hash = vista; };
-  /* El buscador filtra la vista visible; en Inicio lleva a Categorías con el texto escrito. */
   const buscar = $('#buscar');
   const PLACEHOLDER = {
-    inicio: 'Buscar categorías o diseños...',
-    categorias: 'Buscar categorías...',
-    'mis-disenos': 'Buscar en mis diseños por categoría...',
+    inicio: 'Buscar motivos o diseños...',
+    categorias: 'Buscar motivos (p. ej. ciervos, rombo)...',
+    'mis-disenos': 'Buscar en mis diseños por motivo...',
   };
   let llevarBusqueda = null;
   function aplicarBusqueda(v, texto) {
@@ -308,7 +567,6 @@
     }
     aplicarBusqueda(v, buscar.value);
   });
-
   function mostrarVista() {
     const v = vistaActual();
     document.querySelectorAll('.view').forEach((s) => { s.hidden = s.dataset.view !== v; });
@@ -328,8 +586,29 @@
     toast('Configuración estará disponible pronto');
   }));
 
-  elegirCategoria(estado.categoria);
+  /* ---------- Arranque ---------- */
+  function renderCatalogo() {
+    renderFichas();
+    renderMenu();
+    renderChips();
+    elegirCategoria(CATEGORIAS.some((c) => c.id === estado.categoria) ? estado.categoria : CATEGORIAS[0].id);
+    filtrarFichas(vistaActual() === 'categorias' ? buscar.value : '');
+    renderMis();
+  }
+  async function cargarCategorias() {
+    try {
+      const lista = await api('/api/categories');
+      if (Array.isArray(lista) && lista.length) CATEGORIAS = lista;
+    } catch { /* se queda la lista de respaldo */ }
+    renderCatalogo();
+  }
+
+  renderCatalogo();
+  renderCantidad();
+  actualizarBoton();
   renderResultados();
-  renderMis();
   mostrarVista();
+  cargarCategorias();
+  revisarServidor();
+  cargarMisDisenos();
 })();

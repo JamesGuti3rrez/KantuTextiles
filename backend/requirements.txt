@@ -1,0 +1,4 @@
+# Servidor web (suficiente para el modo de prueba, sin GPU)
+fastapi>=0.110,<1
+uvicorn[standard]>=0.27
+pillow>=10

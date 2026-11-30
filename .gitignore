@@ -1,0 +1,9 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Configuración local y datos generados por el backend
+backend/.env
+backend/datos/

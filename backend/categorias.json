@@ -1,0 +1,61 @@
+{
+  "_nota": "Prompts por categoría. El de 'burung' es el usado en el notebook 07 (visto en la imagen de resultados del equipo). Los demás son PROVISIONALES: reemplazarlos por los prompts exactos del experimento 07 y poner prompt_confirmado en true.",
+  "categorias": [
+    {
+      "id": "burung",
+      "nombre": "Burung",
+      "descripcion": "Aves estilizadas, ramas y flores.",
+      "tipo": "Figurativo",
+      "prompt": "a traditional Sikka ikat textile motif, large stylized birds with long tails perched among leafy branches and flowers, flat graphic design",
+      "prompt_confirmado": true
+    },
+    {
+      "id": "manu_ata_bian",
+      "nombre": "Manu Ata Bian",
+      "descripcion": "Figuras humanas estilizadas, con brazos extendidos.",
+      "tipo": "Figurativo",
+      "prompt": "a traditional Sikka ikat textile motif, stylized human figures with outstretched arms standing in rows, flat graphic design",
+      "prompt_confirmado": false
+    },
+    {
+      "id": "ruha",
+      "nombre": "Ruha",
+      "descripcion": "Ciervos con cornamenta y elementos florales.",
+      "tipo": "Figurativo",
+      "prompt": "a traditional Sikka ikat textile motif, stylized deer with large branching antlers among floral elements, flat graphic design",
+      "prompt_confirmado": false
+    },
+    {
+      "id": "medeng_laa_waler",
+      "nombre": "Medeng Laa Waler",
+      "descripcion": "Columnas y medallones ovalados.",
+      "tipo": "Geométrico",
+      "prompt": "a traditional Sikka ikat textile motif, vertical columns of large oval medallions, flat graphic design",
+      "prompt_confirmado": false
+    },
+    {
+      "id": "medeng_talin",
+      "nombre": "Medeng Talin",
+      "descripcion": "Retícula densa de flores, cruces y rosetas.",
+      "tipo": "Geométrico",
+      "prompt": "a traditional Sikka ikat textile motif, dense grid of small flowers, crosses and rosettes, flat graphic design",
+      "prompt_confirmado": false
+    },
+    {
+      "id": "medeng_turan_rua",
+      "nombre": "Medeng Turan Rua",
+      "descripcion": "Rombo o diamante central con ornamentos geométricos.",
+      "tipo": "Geométrico",
+      "prompt": "a traditional Sikka ikat textile motif, a large central diamond surrounded by geometric ornaments, flat graphic design",
+      "prompt_confirmado": false
+    },
+    {
+      "id": "sese_weor",
+      "nombre": "Sese Weor",
+      "descripcion": "Figuras angulares con ganchos, peines y zigzags.",
+      "tipo": "Geométrico",
+      "prompt": "a traditional Sikka ikat textile motif, angular figures with hooks, comb shapes and zigzags, flat graphic design",
+      "prompt_confirmado": false
+    }
+  ]
+}
