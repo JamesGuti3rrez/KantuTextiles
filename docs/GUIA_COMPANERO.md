@@ -99,7 +99,7 @@ Se usa un **túnel rápido de Cloudflare**: no requiere cuenta ni dominio. La di
    wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
    sudo dpkg -i cloudflared-linux-amd64.deb
    ```
-2. **Pon una clave** en `backend/.env`, para que solo el equipo pueda generar, y reinicia el servidor:
+2. **Pon una clave** de al menos 8 caracteres en `backend/.env`, para que solo el equipo pueda generar, y reinicia el servidor:
    ```ini
    KANTU_CLAVE=una-clave-que-elijan
    ```

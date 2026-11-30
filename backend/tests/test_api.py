@@ -171,13 +171,36 @@ def test_datos_internos_no_se_publican(cliente):
 
 # --- clave de acceso ---
 def test_clave_de_acceso(ajustes):
-    ajustes.clave = "telar"
+    ajustes.clave = "telar-2026"
     with TestClient(create_app(ajustes)) as c:
         assert c.get("/api/health").json()["requiere_clave"] is True
         assert generar(c).status_code == 401
         assert c.get("/api/designs").status_code == 401
-        r = c.post("/api/generate", json={"category": "ruha"}, headers={"X-Kantu-Clave": "telar"})
+        r = c.post("/api/generate", json={"category": "ruha"}, headers={"X-Kantu-Clave": "telar-2026"})
         assert r.status_code == 200
+
+
+def test_bloquea_tras_muchas_claves_incorrectas(ajustes):
+    ajustes.clave = "telar-2026"
+    with TestClient(create_app(ajustes)) as c:
+        for _ in range(10):
+            assert c.get("/api/designs", headers={"X-Kantu-Clave": "mala"}).status_code == 401
+        r = c.get("/api/designs", headers={"X-Kantu-Clave": "telar-2026"})
+        assert r.status_code == 429  # ni con la correcta, hasta que pase la ventana
+
+
+def test_encabezado_de_ip_falso_no_salta_el_limite(ajustes):
+    ajustes.max_por_minuto = 2
+    with TestClient(create_app(ajustes)) as c:  # el cliente de prueba no es una conexión local
+        for i in range(2):
+            assert generar(c).status_code == 200
+        r = c.post("/api/generate", json={"category": "ruha"}, headers={"CF-Connecting-IP": "10.0.0.99"})
+        assert r.status_code == 429
+
+
+def test_clave_corta_rechazada(tmp_path):
+    with pytest.raises(ValueError, match="8 caracteres"):
+        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_CLAVE": "corta"})
 
 
 # --- web y caché ---

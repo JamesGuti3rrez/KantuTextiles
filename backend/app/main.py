@@ -54,29 +54,60 @@ class PeticionGuardar(BaseModel):
     image_id: str = Field(min_length=32, max_length=32)
 
 
-class LimiteSolicitudes:
-    """Ventana deslizante de 60 s por dirección IP."""
+class VentanaPorIp:
+    """Cuenta eventos por dirección IP dentro de una ventana deslizante de 'segundos'."""
 
-    def __init__(self, maximo: int):
+    def __init__(self, maximo: int, segundos: float):
         self.maximo = maximo
+        self.segundos = segundos
         self._marcas: dict[str, deque] = {}
         self._lock = threading.Lock()
 
-    def permitir(self, cliente: str) -> bool:
-        ahora = time.monotonic()
+    def _vigentes(self, cliente: str, ahora: float) -> deque | None:
+        marcas = self._marcas.get(cliente)
+        if marcas is None:
+            return None
+        while marcas and ahora - marcas[0] > self.segundos:
+            marcas.popleft()
+        if not marcas:
+            del self._marcas[cliente]  # no acumular IPs que ya no se usan
+            return None
+        return marcas
+
+    def lleno(self, cliente: str) -> bool:
         with self._lock:
-            marcas = self._marcas.setdefault(cliente, deque())
-            while marcas and ahora - marcas[0] > 60:
-                marcas.popleft()
-            if len(marcas) >= self.maximo:
+            marcas = self._vigentes(cliente, time.monotonic())
+            return marcas is not None and len(marcas) >= self.maximo
+
+    def registrar(self, cliente: str) -> None:
+        with self._lock:
+            ahora = time.monotonic()
+            self._vigentes(cliente, ahora)
+            self._marcas.setdefault(cliente, deque()).append(ahora)
+
+    def permitir(self, cliente: str) -> bool:
+        """Registra el evento si hay cupo; devuelve False si ya se alcanzó el máximo."""
+        with self._lock:
+            ahora = time.monotonic()
+            marcas = self._vigentes(cliente, ahora)
+            if marcas is not None and len(marcas) >= self.maximo:
                 return False
-            marcas.append(ahora)
+            self._marcas.setdefault(cliente, deque()).append(ahora)
             return True
 
 
+PROXIES_LOCALES = {"127.0.0.1", "::1"}
+MAX_CLAVES_FALLIDAS = 10      # intentos con clave incorrecta…
+VENTANA_CLAVES = 600          # …por IP cada 10 minutos
+
+
 def _ip(request: Request) -> str:
-    # Detrás de Cloudflare Tunnel la IP real viene en este encabezado
-    return request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "desconocido")
+    directa = request.client.host if request.client else "desconocido"
+    # Solo se confía en el encabezado de Cloudflare si la conexión viene del propio equipo
+    # (cloudflared corre en la misma máquina); si no, cualquiera podría falsificarlo.
+    if directa in PROXIES_LOCALES:
+        return request.headers.get("cf-connecting-ip") or directa
+    return directa
 
 
 def create_app(ajustes: Ajustes | None = None, generador: Generador | None = None) -> FastAPI:
@@ -84,7 +115,8 @@ def create_app(ajustes: Ajustes | None = None, generador: Generador | None = Non
     catalogo = Catalogo(ajustes.archivo_categorias, ajustes.carpeta_referencias)
     almacen = Almacen(ajustes.carpeta_datos, ajustes.max_imagenes)
     generador = generador or crear_generador(ajustes)
-    limite = LimiteSolicitudes(ajustes.max_por_minuto)
+    limite = VentanaPorIp(ajustes.max_por_minuto, 60)
+    claves_fallidas = VentanaPorIp(MAX_CLAVES_FALLIDAS, VENTANA_CLAVES)
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI):
@@ -119,7 +151,13 @@ def create_app(ajustes: Ajustes | None = None, generador: Generador | None = Non
         return JSONResponse(status_code=422, content={"detail": "Solicitud inválida", "campos": campos})
 
     def exigir_clave(request: Request) -> None:
-        if ajustes.clave and not secrets.compare_digest(request.headers.get("x-kantu-clave", ""), ajustes.clave):
+        if not ajustes.clave:
+            return
+        ip = _ip(request)
+        if claves_fallidas.lleno(ip):
+            raise HTTPException(status_code=429, detail="Demasiados intentos con una clave incorrecta. Espera unos minutos.")
+        if not secrets.compare_digest(request.headers.get("x-kantu-clave", ""), ajustes.clave):
+            claves_fallidas.registrar(ip)
             raise HTTPException(status_code=401, detail="Se necesita la clave de acceso.")
 
     @app.get("/api/health")

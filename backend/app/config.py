@@ -130,6 +130,8 @@ def cargar_ajustes(archivo_env: Path | None = None, entorno: dict[str, str] | No
         origenes=[o.strip() for o in (v("KANTU_ORIGENES") or "").split(",") if o.strip()],
         retraso_prueba=_decimal(v("KANTU_RETRASO_PRUEBA"), base.retraso_prueba, 0, 30, "KANTU_RETRASO_PRUEBA"),
     )
+    if ajustes.clave and len(ajustes.clave) < 8:
+        raise ValueError("KANTU_CLAVE debe tener al menos 8 caracteres.")
     if ajustes.modo == "real" and not ajustes.lora:
         raise ValueError("En modo real hay que indicar KANTU_LORA (carpeta del adaptador LoRA C).")
     return ajustes
