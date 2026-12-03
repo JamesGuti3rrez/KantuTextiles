@@ -1,0 +1,19 @@
+# Vercel solo necesita frontend/ y el script que construye dist/. El backend, los datos y
+# cualquier peso de modelo se quedan fuera del despliegue.
+backend/
+docs/
+dist/
+datos/
+.venv/
+venv/
+**/__pycache__/
+**/.env
+**/.env.*
+**/*.safetensors
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/*.bin
+**/*.onnx
+*.docx
+4c55c8f0-d5c3-4e01-99ef-fb07d8311a0b.png

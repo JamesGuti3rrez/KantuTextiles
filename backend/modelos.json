@@ -1,0 +1,17 @@
+{
+  "_nota": "Registro de modelos. El activo se elige con KANTU_MODELO_ACTIVO y se carga uno solo por proceso. Las rutas usan ${KANTU_RAIZ_MODELOS} (definida en backend/.env), nunca rutas absolutas. Para otro LoRA compatible: copia la entrada c_v3, cambia 'lora', 'version' y 'nombre', y asegúrate de que su prompts.json coincide con categorias.json.",
+  "modelos": {
+    "c_v3": {
+      "tipo": "sd15_lora_dpm",
+      "nombre": "MotifLoRA-Sikka C_v3",
+      "version": "linea_base_c_v3/20261129_201632/mejor",
+      "descripcion": "SD 1.5 con U-Net Diffusion-DPO + LoRA r8 (prompts descriptivos), notebook 19, paso 600 (mínima pérdida de validación).",
+      "base": {"repo": "stable-diffusion-v1-5/stable-diffusion-v1-5", "revision": "451f4fe16113bff5a5d2269ed5ad43b0592e9a14"},
+      "unet": {"repo": "mhdang/dpo-sd1.5-text2image-v1", "revision": "66867e753736784565604ee38829e5039c8b85e7"},
+      "lora": "${KANTU_RAIZ_MODELOS}/lora/linea_base_c_v3/20261129_201632/mejor",
+      "capacidades": ["libre", "guiada"],
+      "validado": {"pasos": 30, "cfg": 7.5, "strength": 0.8, "resolucion": 512, "scheduler": "DPMSolverMultistep"},
+      "rangos": {"pasos": [10, 60], "cfg": [1.0, 15.0], "strength": [0.25, 0.95], "strength_util": [0.7, 0.85]}
+    }
+  }
+}

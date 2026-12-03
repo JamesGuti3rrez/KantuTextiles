@@ -1,10 +1,10 @@
 {
-  "_nota": "Prompts por categoría. El de 'burung' es el usado en el notebook 07 (visto en la imagen de resultados del equipo). Los demás son PROVISIONALES: reemplazarlos por los prompts exactos del experimento 07 y poner prompt_confirmado en true.",
+  "_nota": "Prompts por categoría: copiados EXACTAMENTE de prompts.json del adaptador C_v3 (lora/linea_base_c_v3/20261129_201632/mejor). El motor real comprueba al arrancar que coinciden; si se cambia de adaptador, actualizar aquí también. Las descripciones son las de la app de demostración del proyecto MotifLoRA-Sikka.",
   "categorias": [
     {
       "id": "burung",
       "nombre": "Burung",
-      "descripcion": "Aves estilizadas, ramas y flores.",
+      "descripcion": "Aves estilizadas de cola larga posadas entre ramas con hojas y flores.",
       "tipo": "Figurativo",
       "prompt": "a traditional Sikka ikat textile motif, large stylized birds with long tails perched among leafy branches and flowers, flat graphic design",
       "prompt_confirmado": true
@@ -12,50 +12,50 @@
     {
       "id": "manu_ata_bian",
       "nombre": "Manu Ata Bian",
-      "descripcion": "Figuras humanas estilizadas, con brazos extendidos.",
+      "descripcion": "Filas de figuras humanas altas y estilizadas con los brazos levantados.",
       "tipo": "Figurativo",
-      "prompt": "a traditional Sikka ikat textile motif, stylized human figures with outstretched arms standing in rows, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, rows of tall standing stylized human figures with raised arms, flat graphic design",
+      "prompt_confirmado": true
     },
     {
       "id": "ruha",
       "nombre": "Ruha",
-      "descripcion": "Ciervos con cornamenta y elementos florales.",
+      "descripcion": "Ciervos estilizados con astas ramificadas entre flores y ramas con hojas.",
       "tipo": "Figurativo",
-      "prompt": "a traditional Sikka ikat textile motif, stylized deer with large branching antlers among floral elements, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, stylized deer with branching antlers standing among flowers and leafy branches, flat graphic design",
+      "prompt_confirmado": true
     },
     {
       "id": "medeng_laa_waler",
       "nombre": "Medeng Laa Waler",
-      "descripcion": "Columnas y medallones ovalados.",
+      "descripcion": "Columnas verticales de grandes medallones ovalados rellenos de pequeños ornamentos geométricos.",
       "tipo": "Geométrico",
-      "prompt": "a traditional Sikka ikat textile motif, vertical columns of large oval medallions, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, vertical columns of large oval medallions filled with small geometric ornaments, flat graphic design",
+      "prompt_confirmado": true
     },
     {
       "id": "medeng_talin",
       "nombre": "Medeng Talin",
-      "descripcion": "Retícula densa de flores, cruces y rosetas.",
+      "descripcion": "Celosía densa de rombos de líneas finas que encierran pequeñas flores cruciformes.",
       "tipo": "Geométrico",
-      "prompt": "a traditional Sikka ikat textile motif, dense grid of small flowers, crosses and rosettes, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, dense diamond lattice of thin lines enclosing small cross-shaped flowers, flat graphic design",
+      "prompt_confirmado": true
     },
     {
       "id": "medeng_turan_rua",
       "nombre": "Medeng Turan Rua",
-      "descripcion": "Rombo o diamante central con ornamentos geométricos.",
+      "descripcion": "Un gran medallón romboidal central, simétrico, relleno de ornamentos florales con ganchos.",
       "tipo": "Geométrico",
-      "prompt": "a traditional Sikka ikat textile motif, a large central diamond surrounded by geometric ornaments, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, one large central diamond medallion filled with hooked floral ornaments, symmetric, flat graphic design",
+      "prompt_confirmado": true
     },
     {
       "id": "sese_weor",
       "nombre": "Sese Weor",
-      "descripcion": "Figuras angulares con ganchos, peines y zigzags.",
+      "descripcion": "Grandes figuras angulares con estrellas radiales, ganchos y espirales en S.",
       "tipo": "Geométrico",
-      "prompt": "a traditional Sikka ikat textile motif, angular figures with hooks, comb shapes and zigzags, flat graphic design",
-      "prompt_confirmado": false
+      "prompt": "a traditional Sikka ikat textile motif, large angular figures with radiating star shapes, hooks and S-shaped spirals, flat graphic design",
+      "prompt_confirmado": true
     }
   ]
 }
