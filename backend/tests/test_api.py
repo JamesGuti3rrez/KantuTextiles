@@ -1,12 +1,12 @@
+"""Rutas anteriores (/api/*), mantenidas por compatibilidad, y comportamiento general del servidor."""
 import json
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 
 from backend.app.config import Ajustes, cargar_ajustes
-from backend.app.generador import Generador
 from backend.app.main import create_app
+from backend.app.modelos.prueba import MotorPrueba
 
 IDS = ["burung", "manu_ata_bian", "ruha", "medeng_laa_waler", "medeng_talin", "medeng_turan_rua", "sese_weor"]
 
@@ -46,27 +46,32 @@ def test_models_describe_la_inferencia(cliente):
     assert d["pasos"] == 30 and d["ancho"] == 512 and d["estilos"]["equilibrado"] == 7.5
 
 
-# --- generación ---
+# --- generación (ruta anterior) ---
 def test_genera_png_512_y_lo_registra(cliente, ajustes):
     r = generar(cliente, style="fiel", seed=1000)
     assert r.status_code == 200
     d = r.json()
     assert d["category"] == "ruha" and d["style"] == "fiel" and d["seed"] == 1000
     assert d["width"] == d["height"] == 512
-    assert "prompt" not in d and "guidance_scale" not in d  # lo técnico no viaja al navegador
+    assert "prompt" not in d and "guidance_scale" not in d  # la respuesta antigua no cambia de forma
     img = cliente.get(d["image_url"])
     assert img.status_code == 200 and img.headers["content-type"] == "image/png"
     registro = (ajustes.carpeta_datos / "registro.jsonl").read_text(encoding="utf-8").splitlines()
     linea = json.loads(registro[-1])
-    assert linea["id"] == d["id"] and linea["guidance_scale"] == 10.0 and linea["steps"] == 30
-    assert "Sikka" in linea["prompt"]
+    assert linea["id"] == d["id"] and linea["cfg"] == 10.0 and linea["pasos"] == 30 and linea["modalidad"] == "libre"
+    assert "Sikka" in linea["prompt"] and linea["parametros_validados"] is False
 
 
 def test_misma_semilla_misma_imagen(cliente, ajustes):
     a, b = generar(cliente, seed=7).json(), generar(cliente, seed=7).json()
     c = generar(cliente, seed=8).json()
-    leer = lambda d: (ajustes.carpeta_datos / "imagenes" / f"{d['id']}.png").read_bytes()
-    assert leer(a) == leer(b) != leer(c)
+    leer = lambda d: (ajustes.carpeta_datos / "imagenes" / f"{d['id']}.png").read_bytes()  # noqa: E731
+    # el PNG lleva metadatos distintos (id, fecha): se comparan los píxeles
+    from io import BytesIO
+
+    from PIL import Image
+    pix = lambda d: Image.open(BytesIO(leer(d))).tobytes()  # noqa: E731
+    assert pix(a) == pix(b) != pix(c)
 
 
 def test_semilla_aleatoria_si_no_se_envia(cliente):
@@ -88,27 +93,23 @@ def test_solicitudes_invalidas(cliente, datos):
     assert "detail" in r.json()
 
 
-def test_generador_cargando_responde_503():
-    class Lento(Generador):
-        def iniciar(self):
+def test_generador_cargando_responde_503(ajustes, espec):
+    class Lento(MotorPrueba):
+        def iniciar(self, prompts, en_segundo_plano=True):
             self.estado = "cargando"
 
-    app = create_app(Ajustes(retraso_prueba=0), generador=Lento())
-    with TestClient(app) as c:
+    with TestClient(create_app(ajustes, motor=Lento(espec, ajustes))) as c:
         assert c.get("/api/health").json()["estado"] == "cargando"
         r = c.post("/api/generate", json={"category": "ruha"})
         assert r.status_code == 503 and "preparando" in r.json()["detail"]
 
 
-def test_error_interno_no_expone_detalles(ajustes):
-    class Roto(Generador):
-        def iniciar(self):
-            self.estado = "listo"
-
+def test_error_interno_no_expone_detalles(ajustes, espec):
+    class Roto(MotorPrueba):
         def _generar(self, p):
             raise RuntimeError("/home/secreto/pesos.safetensors no existe")
 
-    with TestClient(create_app(ajustes, generador=Roto())) as c:
+    with TestClient(create_app(ajustes, motor=Roto(espec, ajustes))) as c:
         r = c.post("/api/generate", json={"category": "ruha"})
         assert r.status_code == 500 and "secreto" not in r.text
 
@@ -128,7 +129,7 @@ def test_conserva_solo_las_ultimas_imagenes(ajustes):
     assert len(quedan) == 10 and ids[-1] in quedan and ids[0] not in quedan
 
 
-# --- Mis diseños ---
+# --- Mis diseños (ruta anterior) ---
 def test_guardar_listar_y_eliminar_diseno(cliente):
     d = generar(cliente, style="creativo").json()
     assert cliente.get("/api/designs").json() == []
@@ -176,6 +177,7 @@ def test_clave_de_acceso(ajustes):
         assert c.get("/api/health").json()["requiere_clave"] is True
         assert generar(c).status_code == 401
         assert c.get("/api/designs").status_code == 401
+        assert c.post("/api/v1/generaciones/libre", json={"categoria": "ruha"}).status_code == 401
         r = c.post("/api/generate", json={"category": "ruha"}, headers={"X-Kantu-Clave": "telar-2026"})
         assert r.status_code == 200
 
@@ -224,24 +226,45 @@ def test_sirve_la_web_sin_cache(cliente):
 # --- configuración ---
 def test_ajustes_desde_entorno(tmp_path):
     env = tmp_path / ".env"
-    env.write_text('KANTU_MODO=prueba\nKANTU_PASOS="25"\n# comentario\nKANTU_CFG_FIEL=9\n', encoding="utf-8")
-    a = cargar_ajustes(env, entorno={"KANTU_PASOS": "40"})
-    assert a.pasos == 40 and a.cfg_fiel == 9.0 and a.cfg_de("equilibrado") == 7.5
+    env.write_text('KANTU_MODO=prueba\nKANTU_MAX_EN_ESPERA="3"\n# comentario\nKANTU_ESPERA_MAX_S=30\n'
+                   'KANTU_PLANTILLAS=/tmp/plantillas\nKANTU_ORIGENES=http://127.0.0.1:5500/, http://localhost:5500\n',
+                   encoding="utf-8")
+    a = cargar_ajustes(env, entorno={"KANTU_MAX_EN_ESPERA": "4"})
+    assert a.max_en_espera == 4 and a.espera_max_s == 30.0 and str(a.plantillas) == "/tmp/plantillas"
+    assert a.origenes == ["http://127.0.0.1:5500", "http://localhost:5500"] and a.modelo_activo == "c_v3"
 
 
-def test_modo_real_exige_lora(tmp_path):
-    with pytest.raises(ValueError, match="KANTU_LORA"):
-        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_MODO": "real"})
+def test_produccion_exige_clave_y_origenes_https(tmp_path):
+    base = {"KANTU_ENTORNO": "produccion", "KANTU_MODO": "real"}
+    with pytest.raises(ValueError, match="KANTU_CLAVE"):
+        cargar_ajustes(tmp_path / "no.env", entorno=base)
+    with pytest.raises(ValueError, match="HTTPS"):
+        cargar_ajustes(tmp_path / "no.env", entorno={**base, "KANTU_CLAVE": "una-clave-larga", "KANTU_ORIGENES": "http://x.com"})
+    with pytest.raises(ValueError, match="real"):
+        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_ENTORNO": "produccion"})
+    a = cargar_ajustes(tmp_path / "no.env", entorno={**base, "KANTU_CLAVE": "una-clave-larga",
+                                                     "KANTU_ORIGENES": "https://kantu.vercel.app"})
+    assert a.entorno == "produccion"
+
+
+def test_origen_comodin_rechazado(tmp_path):
+    with pytest.raises(ValueError, match=r"\*"):
+        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_ORIGENES": "*"})
 
 
 def test_valores_fuera_de_rango(tmp_path):
-    with pytest.raises(ValueError, match="KANTU_PASOS"):
-        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_PASOS": "999"})
+    with pytest.raises(ValueError, match="KANTU_MAX_POR_MINUTO"):
+        cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_MAX_POR_MINUTO": "0"})
     with pytest.raises(ValueError, match="KANTU_MODO"):
         cargar_ajustes(tmp_path / "no.env", entorno={"KANTU_MODO": "rapido"})
 
 
 def test_modo_prueba_no_necesita_torch():
     import sys
-    import backend.app.generador  # noqa: F401
+    import backend.app.modelos.prueba  # noqa: F401
+    import backend.app.modelos.registro  # noqa: F401
     assert "torch" not in sys.modules and "diffusers" not in sys.modules
+
+
+def test_ajustes_por_defecto_son_validos():
+    assert Ajustes().modo == "prueba" and Ajustes().max_en_espera == 2

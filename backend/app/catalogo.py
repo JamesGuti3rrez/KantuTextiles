@@ -1,4 +1,8 @@
-"""Las 7 categorías de motivos de Sikka y sus prompts (backend/categorias.json)."""
+"""Las 7 categorías de motivos de Sikka y sus prompts (backend/categorias.json).
+
+Los prompts deben ser EXACTAMENTE los del adaptador activo (su prompts.json): el motor real lo comprueba
+al arrancar y no genera si no coinciden.
+"""
 from __future__ import annotations
 
 import json
@@ -49,6 +53,9 @@ class Catalogo:
 
     def obtener(self, id_: str) -> Categoria | None:
         return self._por_id.get(id_)
+
+    def prompts(self) -> dict[str, str]:
+        return {c.id: c.prompt for c in self._lista}
 
     def provisionales(self) -> list[str]:
         return [c.id for c in self._lista if not c.prompt_confirmado]

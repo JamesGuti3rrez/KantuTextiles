@@ -1,155 +1,120 @@
-"""Prueba la lógica del modo real con módulos falsos de torch/diffusers/peft (sin GPU ni descargas)."""
-import sys
-import types
-from contextlib import contextmanager
+"""Registro de modelos y comprobaciones del motor real que no necesitan GPU.
+
+La carga y la generación reales con CUDA se prueban con `python -m backend.probar_modelo --comparar`
+(compara con las imágenes de los notebooks) y con el test marcado `gpu` (pytest -m gpu).
+"""
+import json
 
 import pytest
-from PIL import Image
 
 from backend.app.config import Ajustes
-from backend.app.generador import GeneracionFallida, GeneradorReal, Peticion
-
-LLAMADAS = {}
-
-
-def _modulos_falsos(cuda=True):
-    LLAMADAS.clear()
-    torch = types.ModuleType("torch")
-    torch.float16, torch.float32 = "fp16", "fp32"
-
-    class OOM(Exception):
-        pass
-
-    torch.cuda = types.SimpleNamespace(is_available=lambda: cuda, OutOfMemoryError=OOM,
-                                       empty_cache=lambda: LLAMADAS.setdefault("vaciar", True))
-
-    class Gen:
-        def __init__(self, device):
-            LLAMADAS["generator_device"] = device
-
-        def manual_seed(self, s):
-            LLAMADAS["semilla"] = s
-            return self
-
-    torch.Generator = Gen
-
-    @contextmanager
-    def inference_mode():
-        yield
-
-    torch.inference_mode = inference_mode
-
-    diffusers = types.ModuleType("diffusers")
-
-    class Pipe:
-        def __init__(self):
-            self.unet = "unet-base"
-
-        @classmethod
-        def from_pretrained(cls, base, **kw):
-            LLAMADAS["base"] = (base, kw["torch_dtype"], kw.get("safety_checker", "x"))
-            return cls()
-
-        def load_lora_weights(self, ruta):
-            LLAMADAS["lora_diffusers"] = ruta
-
-        def fuse_lora(self):
-            LLAMADAS["fusionado"] = True
-
-        def to(self, dispositivo):
-            LLAMADAS["to"] = dispositivo
-            return self
-
-        def set_progress_bar_config(self, **kw):
-            pass
-
-        def __call__(self, **kw):
-            if LLAMADAS.get("forzar_oom"):
-                raise OOM()
-            LLAMADAS["llamada"] = kw
-            return types.SimpleNamespace(images=[Image.new("RGB", (kw["width"], kw["height"]))])
-
-    class UNet:
-        @staticmethod
-        def from_pretrained(id_, subfolder=None, torch_dtype=None):
-            LLAMADAS["unet"] = (id_, subfolder, torch_dtype)
-            return "unet-dpo"
-
-    diffusers.StableDiffusionPipeline, diffusers.UNet2DConditionModel = Pipe, UNet
-
-    peft = types.ModuleType("peft")
-
-    class Peft:
-        @staticmethod
-        def from_pretrained(unet, ruta):
-            LLAMADAS["peft"] = (unet, ruta)
-            return types.SimpleNamespace(merge_and_unload=lambda: "unet-fusionada")
-
-    peft.PeftModel = Peft
-    return {"torch": torch, "diffusers": diffusers, "peft": peft}
+from backend.app.modelos.base import PeticionMotor
+from backend.app.modelos.registro import cargar_registro, crear_motor, resolver
+from backend.app.modelos.sd15_lora_dpm import MotorSD15LoraDPM
 
 
-@pytest.fixture
-def falsos(monkeypatch):
-    def aplicar(cuda=True):
-        for nombre, mod in _modulos_falsos(cuda).items():
-            monkeypatch.setitem(sys.modules, nombre, mod)
-    return aplicar
+def _registro(tmp_path, **cambios):
+    base = json.loads((Ajustes().archivo_modelos).read_text(encoding="utf-8"))
+    base["modelos"]["c_v3"].update(cambios)
+    archivo = tmp_path / "modelos.json"
+    archivo.write_text(json.dumps(base), encoding="utf-8")
+    return archivo
 
 
-def _peticion():
-    return Peticion(prompt="a traditional Sikka ikat textile motif", negativo="", semilla=1000, pasos=30, cfg=7.5, ancho=512, alto=512)
+def test_registro_del_repo_es_valido():
+    r = cargar_registro(Ajustes().archivo_modelos)
+    e = r["c_v3"]
+    assert e.tipo == "sd15_lora_dpm" and e.capacidades == ("libre", "guiada")
+    assert e.validado == {"pasos": 30, "cfg": 7.5, "strength": 0.8, "resolucion": 512, "scheduler": "DPMSolverMultistep"}
+    assert "/home/" not in json.dumps(e.datos)        # sin rutas privadas en el repo
 
 
-def test_carga_lora_peft_sobre_unet_dpo(falsos, tmp_path):
-    falsos()
-    lora = tmp_path / "mejor"
-    lora.mkdir()
-    (lora / "adapter_config.json").write_text("{}")
-    g = GeneradorReal(Ajustes(modo="real", lora=str(lora)))
-    g._cargar()
-    assert g.estado == "listo" and g.gpu is True
-    assert LLAMADAS["base"] == ("stable-diffusion-v1-5/stable-diffusion-v1-5", "fp16", None)
-    assert LLAMADAS["unet"] == ("mhdang/dpo-sd1.5-text2image-v1", "unet", "fp16")
-    assert LLAMADAS["peft"] == ("unet-dpo", str(lora))
-    assert g.pipe.unet == "unet-fusionada" and LLAMADAS["to"] == "cuda"
-
-    img = g.generar(_peticion())
-    assert img.size == (512, 512)
-    assert LLAMADAS["semilla"] == 1000 and LLAMADAS["generator_device"] == "cuda"
-    kw = LLAMADAS["llamada"]
-    assert kw["num_inference_steps"] == 30 and kw["guidance_scale"] == 7.5 and kw["negative_prompt"] is None
+@pytest.mark.parametrize("cambios,mensaje", [
+    ({"tipo": "otro"}, "tipo de motor"),
+    ({"capacidades": ["video"]}, "capacidades"),
+    ({"validado": {"pasos": 30, "cfg": 99, "strength": 0.8}}, "fuera de su rango"),
+])
+def test_registro_invalido(tmp_path, cambios, mensaje):
+    with pytest.raises(ValueError, match=mensaje):
+        cargar_registro(_registro(tmp_path, **cambios))
 
 
-def test_carga_lora_formato_diffusers_y_unet_local(falsos, tmp_path):
-    falsos(cuda=False)
-    lora = tmp_path / "lora"
-    lora.mkdir()
-    unet = tmp_path / "unet_local"
-    unet.mkdir()
-    (unet / "config.json").write_text("{}")
-    g = GeneradorReal(Ajustes(modo="real", lora=str(lora), unet_dpo=str(unet)))
-    g._cargar()
-    assert g.estado == "listo" and g.gpu is False
-    assert LLAMADAS["unet"] == (str(unet), None, "fp32")
-    assert LLAMADAS["lora_diffusers"] == str(lora) and LLAMADAS["fusionado"] and LLAMADAS["to"] == "cpu"
+def test_modelo_activo_desconocido(tmp_path):
+    with pytest.raises(ValueError, match="no está"):
+        crear_motor(Ajustes(modelo_activo="e21"))
 
 
-def test_lora_inexistente_deja_estado_error(falsos, tmp_path):
-    falsos()
-    g = GeneradorReal(Ajustes(modo="real", lora=str(tmp_path / "no_existe")))
-    g._cargar()
-    assert g.estado == "error"
+def test_modo_real_usa_el_motor_del_registro_y_prueba_el_de_ejemplo():
+    assert crear_motor(Ajustes(modo="real")).tipo == "sd15_lora_dpm"
+    assert crear_motor(Ajustes(modo="prueba")).tipo == "prueba"
 
 
-def test_memoria_gpu_agotada(falsos, tmp_path):
-    falsos()
-    lora = tmp_path / "mejor"
-    lora.mkdir()
-    (lora / "adapter_config.json").write_text("{}")
-    g = GeneradorReal(Ajustes(modo="real", lora=str(lora)))
-    g._cargar()
-    LLAMADAS["forzar_oom"] = True
-    with pytest.raises(GeneracionFallida):
-        g.generar(_peticion())
-    assert LLAMADAS["vaciar"]
+def test_resolver_variables():
+    assert resolver("${KANTU_RAIZ_MODELOS}/lora/x", {"KANTU_RAIZ_MODELOS": "/m"}) == "/m/lora/x"
+    with pytest.raises(ValueError, match="KANTU_RAIZ_MODELOS"):
+        resolver("${KANTU_RAIZ_MODELOS}/lora/x", {})
+
+
+def _adaptador(tmp_path, prompts):
+    lora = tmp_path / "modelos" / "lora" / "linea_base_c_v3" / "20261129_201632" / "mejor"
+    lora.mkdir(parents=True)
+    (lora / "lora_config.json").write_text("{}")
+    (lora / "lora_peft.safetensors").write_bytes(b"")
+    (lora / "prompts.json").write_text(json.dumps({"prompts": prompts}), encoding="utf-8")
+    return tmp_path / "modelos"
+
+
+def _motor(tmp_path, prompts_lora, prompts_catalogo):
+    raiz = _adaptador(tmp_path, prompts_lora)
+    ajustes = Ajustes(modo="real", raiz_modelos=str(raiz))
+    motor = MotorSD15LoraDPM(cargar_registro(ajustes.archivo_modelos)["c_v3"], ajustes)
+    motor.iniciar(prompts_catalogo, en_segundo_plano=False)
+    return motor
+
+
+def test_falta_archivo_del_adaptador(tmp_path):
+    ajustes = Ajustes(modo="real", raiz_modelos=str(tmp_path / "no_existe"))
+    motor = MotorSD15LoraDPM(cargar_registro(ajustes.archivo_modelos)["c_v3"], ajustes)
+    motor.iniciar({"ruha": "x"}, en_segundo_plano=False)
+    assert motor.estado == "error" and "Falta lora_config.json" in motor.error
+
+
+def test_prompts_distintos_al_adaptador_impiden_generar(tmp_path):
+    motor = _motor(tmp_path, {"ruha": "prompt validado", "burung": "otro"}, {"ruha": "prompt CAMBIADO", "burung": "otro"})
+    assert motor.estado == "error" and "ruha" in motor.error and "no coinciden" in motor.error
+
+
+def test_categoria_sin_prompt_en_el_adaptador(tmp_path):
+    motor = _motor(tmp_path, {"ruha": "p"}, {"ruha": "p", "nueva": "q"})
+    assert motor.estado == "error" and "nueva" in motor.error
+
+
+def test_raiz_de_modelos_sin_definir():
+    motor = MotorSD15LoraDPM(cargar_registro(Ajustes().archivo_modelos)["c_v3"], Ajustes(modo="real"))
+    motor.iniciar({"ruha": "p"}, en_segundo_plano=False)
+    assert motor.estado == "error" and "KANTU_RAIZ_MODELOS" in motor.error
+
+
+@pytest.mark.gpu
+def test_gpu_carga_real_y_genera():
+    """Solo con GPU y backend/.env en modo real: pytest -m gpu (o el ejecutor con -m gpu)."""
+    from backend.app.catalogo import Catalogo
+    from backend.app.config import cargar_ajustes
+    from backend.app.plantillas import Plantillas
+
+    ajustes = cargar_ajustes()
+    if ajustes.modo != "real":
+        pytest.skip("backend/.env no está en modo real")
+    catalogo = Catalogo(ajustes.archivo_categorias, ajustes.carpeta_referencias)
+    plantillas = Plantillas(ajustes.plantillas)
+    motor = crear_motor(ajustes)
+    motor.iniciar(catalogo.prompts(), en_segundo_plano=False)
+    assert motor.estado == "listo", motor.error
+    c = catalogo.obtener("ruha")
+    a = motor.generar(PeticionMotor("libre", c.id, c.prompt, 1000, 30, 7.5)).imagen
+    b = motor.generar(PeticionMotor("libre", c.id, c.prompt, 1000, 30, 7.5)).imagen
+    assert a.size == (512, 512) and a.tobytes() == b.tobytes()
+    pl = plantillas.listar("medeng_talin")[0]
+    t = catalogo.obtener("medeng_talin")
+    g = motor.generar(PeticionMotor("guiada", t.id, t.prompt, 1000, 30, 7.5, 0.8, plantillas.imagen(pl)))
+    assert g.imagen.size == (512, 512) and g.extra["pasos_ejecutados"] == 24

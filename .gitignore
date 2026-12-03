@@ -1,9 +1,43 @@
-# Python
+# Entornos y cachés de Python / herramientas
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+node_modules/
 
-# Configuración local y datos generados por el backend
+# Configuración local (puede tener rutas o claves). Solo se versionan los ejemplos.
+.env
+.env.*
+!.env.example
 backend/.env
+
+# Pesos, checkpoints y datasets: nunca en el repositorio
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.onnx
+checkpoint-*/
+lora/
+datasets/
+huggingface/
+
+# Datos generados y builds
 backend/datos/
+datos/
+resultados/
+dist/
+.vercel/
+
+# Temporales y archivos del sistema
+*.tmp
+*.log
+*.swp
+.DS_Store
+Thumbs.db
+~$*

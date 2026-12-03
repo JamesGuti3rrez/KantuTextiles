@@ -1,8 +1,14 @@
-# Guía para levantar la web con el modelo real
+# Guía para levantar la web con el modelo real (C_v3)
 
-Esta guía es para quien tiene el modelo **MotifLoRA-Sikka C** y la GPU: la laptop con WSL2 Ubuntu, RTX 5060 y el proyecto `ModelosGenerativos`.
+Esta guía es para quien tiene el modelo **MotifLoRA-Sikka C_v3** y la GPU: la laptop con WSL2 Ubuntu 24.04, una RTX 5060 de 8 GB y el entorno del proyecto `ModelosGenerativos`.
 
-Al terminar, la web de Kantu funciona en tu laptop generando imágenes reales con el LoRA C.
+Al terminar, la web de Kantu genera imágenes reales en tu laptop, en las dos modalidades:
+- **Libre:** desde el texto de la categoría.
+- **Guiada por plantilla:** img2img sobre las plantillas del experimento 24.
+
+Todo funciona **solo en tu equipo**, en `127.0.0.1`. Esta guía no abre puertos ni expone la GPU a internet.
+
+> Los detalles técnicos (contrato de la API, cómo cambiar de modelo, seguridad y migración futura) están en [INTEGRACION_MODELO.md](INTEGRACION_MODELO.md).
 
 ---
 
@@ -14,16 +20,15 @@ git clone https://github.com/JamesGuti3rrez/KantuTextiles.git
 cd KantuTextiles
 ```
 
-## 2. Usar tu entorno de Python actual
+## 2. Usar el entorno de Python que ya tienes
 
-Ese entorno ya tiene `torch`, `diffusers`, `peft` y `transformers`. Solo hay que agregar el servidor web, que no toca esas librerías:
+El `.venv` de `ModelosGenerativos` ya trae todo lo necesario: torch con CUDA, diffusers, transformers, peft, fastapi y uvicorn. **No instales ni actualices nada.**
 
 ```bash
 source ~/proyectos/ModelosGenerativos/.venv/bin/activate
-pip install -r backend/requirements.txt
 ```
 
-> Si prefieres un entorno nuevo: `python -m venv .venv && source .venv/bin/activate`, luego `pip install -r backend/requirements.txt -r backend/requirements-modelo.txt`. Instala `torch` con CUDA según https://pytorch.org.
+> **En otro equipo:** crea un entorno nuevo con `pip install -r backend/requirements-modelo.txt`. Ahí están las versiones exactas con las que se verificó C_v3.
 
 ## 3. Configurar
 
@@ -32,105 +37,125 @@ cp backend/.env.example backend/.env
 nano backend/.env
 ```
 
-Cambia como mínimo:
+Cambia `<usuario>` por el tuyo:
 
 ```ini
 KANTU_MODO=real
-KANTU_LORA=/home/ronaldo/modelos/generativos/lora/piloto_prompts_descriptivos/20261127_144344/mejor
+KANTU_MODELO_ACTIVO=c_v3
+KANTU_RAIZ_MODELOS=/home/<usuario>/modelos/generativos
+KANTU_HF_HOME=/home/<usuario>/modelos/generativos/huggingface
+KANTU_PLANTILLAS=/home/<usuario>/modelos/generativos/resultados/img2img_plantillas/20261202_225046/plantillas
+KANTU_CARPETA_DATOS=/home/<usuario>/datos/kantu
 ```
 
-Revisa también que **el modelo base y la UNet DPO sean exactamente los del entrenamiento**:
+Qué hace cada línea:
+- **`KANTU_RAIZ_MODELOS`:** desde aquí `backend/modelos.json` encuentra el adaptador: `lora/linea_base_c_v3/20261129_201632/mejor`.
+- **`KANTU_HF_HOME`:** caché de Hugging Face con SD 1.5 y la UNet Diffusion-DPO, en las revisiones fijadas. Se usa **sin conexión**: nunca descarga nada.
+- **`KANTU_PLANTILLAS`:** las 8 plantillas PNG. Su sha256 se comprueba al arrancar con `../tablas/plantillas.csv`.
+  - Si una plantilla está alterada, se descarta.
+  - Si falta la carpeta, solo queda disponible la modalidad libre.
+- **`KANTU_CARPETA_DATOS`:** dónde se guardan las imágenes generadas. Mejor fuera del repositorio.
 
-```ini
-KANTU_MODELO_BASE=stable-diffusion-v1-5/stable-diffusion-v1-5
-KANTU_UNET_DPO=mhdang/dpo-sd1.5-text2image-v1
-```
+`backend/.env` está en `.gitignore`. Es el **único** archivo con rutas de tu equipo.
 
-- Aceptan un id de Hugging Face o una **carpeta local**.
-- Si en el entrenamiento cargaste los pesos de `/home/ronaldo/modelos/generativos/` sin internet, puedes:
-  - Poner aquí esas carpetas.
-  - O usar la caché de Hugging Face sin conexión, agregando antes de arrancar: `export HF_HOME=<tu carpeta de caché>` y `export HF_HUB_OFFLINE=1`.
-- Si no usaste la UNet de Diffusion-DPO por separado, deja `KANTU_UNET_DPO=` vacío.
-
-## 4. Poner los prompts exactos del experimento 07
-
-Abre `backend/categorias.json`:
-
-- El prompt de **burung** es el del notebook 07, el que aparece en la imagen de resultados.
-- Los otros 6 son **provisionales**: reemplázalos por los exactos y cambia `"prompt_confirmado": false` a `true`.
-
-Si no se cambian, el servidor lo recuerda al arrancar en modo real.
-
-> Si en la inferencia usabas un prompt negativo, ponlo en `KANTU_NEGATIVO` dentro de `backend/.env`.
-
-## 5. Probar el modelo sin la web
+## 4. Probar el modelo sin la web
 
 ```bash
-python -m backend.probar_modelo --semilla 1000
+python -m backend.probar_modelo --comparar
 ```
 
-Genera una imagen por motivo en `backend/datos/prueba_modelo/` e indica cuánto tarda cada una.
+- Carga C_v3.
+- Genera las mismas semillas que los notebooks 19 y 24, en libre y en guiada.
+- Las compara con las imágenes de referencia, comprueba que la misma semilla da la misma imagen y mide tiempos y VRAM.
+- Deja mosaicos y un `resumen.json` en `KANTU_CARPETA_DATOS/verificacion/<fecha>/`.
 
-**Compáralas con tu app Gradio usando la misma semilla (1000), 30 pasos y CFG 7,5.** Deberían ser iguales o muy parecidas.
+**Cómo leer el resultado:**
+- La web genera **una imagen por llamada**. Los notebooks generaban **por lotes en fp16**, y eso cambia algún píxel.
+- La diferencia media suele quedar por debajo de 3/255. En `medeng_talin` puede subir hasta unos 10/255.
+- No es un error: las propias referencias del notebook 19 y del 24 difieren entre sí en esa misma magnitud.
 
-Si no lo son, la diferencia está en cómo se carga el pipeline: scheduler, tipo de datos, escala del LoRA u otra opción. Todo eso está en una sola función, `_cargar_pipeline`, dentro de `backend/app/generador.py`. Cópiale lo que haga tu `app/motiflora_app.py`.
-
-La función ya reconoce los dos formatos de LoRA:
-- Carpeta con `adapter_config.json` (guardado con PEFT): se aplica a la UNet y se fusiona.
-- Formato de diffusers (`pipe.save_lora_weights`): se carga con `load_lora_weights`.
-
-## 6. Arrancar la web
+Para comprobar que la implementación es **exactamente** la del notebook:
 
 ```bash
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+python -m backend.probar_modelo --lote
 ```
 
-- Abre **http://localhost:8000** en el navegador de Windows (WSL2 comparte `localhost`).
-- Mientras el modelo carga (unos 11 s), el botón dice «Preparando el generador…».
-- La terminal muestra cada imagen generada y cuánto tardó.
+Repite los lotes con el mismo tamaño que los notebooks. Las 42 imágenes deben dar diferencia 0.
+
+Otras opciones:
+
+```bash
+python -m backend.probar_modelo --categoria ruha --semilla 1000
+python -m backend.probar_modelo --modalidad guiada --plantilla medeng_talin_B --semilla 1000
+```
+
+## 5. Arrancar la web
+
+```bash
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+- Usa siempre `--host 127.0.0.1`, **nunca `0.0.0.0`**: así solo tu equipo puede llamar al servidor.
+- Abre **http://127.0.0.1:8000** en el navegador de Windows (WSL2 reenvía `localhost`).
+- Mientras el modelo carga (unos 15 s), el botón dice «Preparando el generador…».
 - Para detenerlo: `Ctrl + C`.
 
-## 7. Fotos de referencia (opcional)
+### Probar la web como se publicará en Vercel (opcional)
 
-Copia hasta 4 fotos reales de cada motivo en `backend/referencias/<id>/`, por ejemplo `backend/referencias/burung/1.jpg`. Aparecen en Categorías y en Crear propuesta con la etiqueta «Tejido real».
+En otra terminal:
 
-## 8. Dónde queda cada cosa
+```bash
+KANTU_API_URL=http://127.0.0.1:8000 python3 scripts/construir_frontend.py
+python3 -m http.server 5500 --bind 127.0.0.1 -d dist
+```
 
-| Qué | Dónde |
-|---|---|
-| Imágenes generadas (se conservan las últimas 300) | `backend/datos/imagenes/` |
-| Diseños que la empresa guardó | `backend/datos/guardadas/` |
-| **Registro de parámetros de cada imagen** (categoría, prompt, semilla, pasos, CFG, modelo, fecha, duración) | `backend/datos/registro.jsonl` |
+Luego:
+- Pon `KANTU_ORIGENES=http://127.0.0.1:5500,http://localhost:5500` en `backend/.env` y reinicia el backend.
+- Abre http://127.0.0.1:5500.
 
-Para repetir una imagen exacta, busca su línea en `registro.jsonl` y usa la misma semilla, pasos y CFG.
-
-## 9. Cómo se traduce lo que elige la empresa
+## 6. Qué ve la empresa y qué recibe el modelo
 
 | En la web | Al modelo |
 |---|---|
-| Motivo | prompt de `categorias.json` |
-| ¿Cuántas propuestas? 4 / 8 / 12 / 16 | Esa cantidad de imágenes, una tras otra, con semillas aleatorias |
-| Estilo **Equilibrado** | CFG 7,5 (validado) |
-| Estilo **Fiel al motivo** | CFG 10 (**por validar**: `KANTU_CFG_FIEL`) |
-| Estilo **Más creativo** | CFG 5 (**por validar**: `KANTU_CFG_CREATIVO`) |
-| — | 30 pasos y 512×512 (`KANTU_PASOS`) |
+| Motivo | Prompt exacto de C_v3 (`categorias.json`, comprobado al arrancar contra `prompts.json` del adaptador) |
+| ¿Cuántas propuestas? 4 / 8 / 12 / 16 | Esa cantidad de imágenes, **una tras otra** (nunca en paralelo) |
+| Modalidad **Libre** | Texto → imagen, DPM-Solver++, 30 pasos, CFG 7,5 |
+| Modalidad **Guiada por plantilla** (solo los 4 motivos geométricos) | img2img sobre la plantilla A o B, strength 0,80 (24 pasos efectivos) |
+| Semilla (vacía = aleatoria) | La imagen *i* de la tanda usa semilla + *i* |
+| Opciones avanzadas: pasos, CFG, strength | Rango permitido: pasos 10–60, CFG 1–15, strength 0,25–0,95. Fuera de los valores validados, la web muestra «Parámetros no validados experimentalmente» |
 
-Si con 10 o 5 los resultados no salen bien, cambia esos valores en `backend/.env` y reinicia el servidor.
+Los motivos figurativos (burung, manu_ata_bian, ruha) no tienen plantillas validadas, así que solo admiten la modalidad libre.
 
-## 10. Problemas frecuentes
+## 7. Dónde queda cada cosa
+
+| Qué | Dónde |
+|---|---|
+| Imágenes generadas (se conservan las últimas 300), con sus metadatos `.json` | `KANTU_CARPETA_DATOS/imagenes/` |
+| Diseños guardados en «Mis diseños» | `KANTU_CARPETA_DATOS/guardadas/` |
+| Registro de cada imagen (modelo y versión, modalidad, prompt, semilla, pasos, CFG, strength, plantilla y su sha256, duración) | `KANTU_CARPETA_DATOS/registro.jsonl` |
+| Metadatos dentro del PNG descargado | Fragmento de texto `kantu` del PNG |
+
+Para repetir una imagen exacta, usa la misma modalidad, plantilla, semilla, pasos, CFG y strength.
+
+## 8. Fotos de referencia (opcional)
+
+Copia hasta 4 fotos reales de cada motivo en `backend/referencias/<id>/`, por ejemplo `backend/referencias/burung/1.jpg`. Aparecen en Categorías y en Crear propuesta con la etiqueta «Tejido real».
+
+## 9. Problemas frecuentes
 
 | Síntoma | Qué revisar |
 |---|---|
-| La web dice «El generador no está disponible» | Mira la terminal del servidor: ahí está el error real, por ejemplo una ruta de LoRA mal escrita o un modelo que no encuentra sin internet. |
-| `CUDA out of memory` | Cierra otros procesos que usen la GPU, como notebooks o la app Gradio. El servidor genera una imagen a la vez. |
+| La web dice «La generación está temporalmente no disponible» | ¿Está encendido el backend? Mira su terminal: ahí aparece el error real (ruta mal escrita, caché de Hugging Face incompleta, prompts distintos a los del adaptador…). |
+| «El generador está ocupado» | Otra pestaña o persona está generando. La web reintenta sola hasta 3 veces. |
+| `CUDA out of memory` | Cierra otros procesos que usen la GPU (notebooks, Gradio). El servidor responde con un error claro y sigue funcionando. |
 | `Address already in use` | El puerto 8000 está ocupado: usa `--port 8001` y abre esa dirección. |
-| Cambié prompts o `.env` y no se nota | Reinicia el servidor con `Ctrl + C` y vuelve a arrancarlo. |
+| Cambié `.env`, `modelos.json` o `categorias.json` y no se nota | Reinicia el servidor. El modelo se carga solo al arrancar. |
+| No aparece «Guiada por plantilla» | `KANTU_PLANTILLAS` está vacío, o la terminal avisa que alguna plantilla no coincide con su sha256. |
 
-## 11. Pruebas automáticas (opcional)
+## 10. Pruebas automáticas
 
 ```bash
-pip install -r backend/requirements-dev.txt
-python -m pytest
+pip install -r backend/requirements-dev.txt   # instala pytest; pídelo antes si usas un entorno compartido
+python -m pytest                              # sin GPU: API, validaciones, seguridad, registro de modelos
+python -m pytest -m gpu                       # con GPU: carga C_v3 de verdad y genera
 ```
-
-No necesitan GPU. Comprueban la API y la carga del modelo con módulos simulados.
