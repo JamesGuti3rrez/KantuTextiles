@@ -5,6 +5,9 @@
 
   // URL del backend: '' = el mismo servidor que entrega la página; null = no configurado (p. ej. Vercel sin backend)
   const API = window.KANTU_API === null ? null : String(window.KANTU_API ?? '').replace(/\/+$/, '');
+  // Fotos reales de cada motivo incluidas en la propia web (colección Motif-Sikka-ROI v2, CC BY 4.0),
+  // para que se vean aunque el servidor del modelo no esté disponible
+  const fotosLocales = (id) => [1, 2, 3, 4].map((n) => 'assets/img/referencias/' + id + '-' + n + '.jpg');
   // Respaldo por si la API no responde al abrir la página (la lista real viene de /api/v1/categorias)
   const CATEGORIAS_RESPALDO = [
     { id: 'burung', nombre: 'Burung', descripcion: 'Aves estilizadas, ramas y flores.', tipo: 'Figurativo', fotos: [] },
@@ -14,7 +17,7 @@
     { id: 'medeng_talin', nombre: 'Medeng Talin', descripcion: 'Retícula densa de flores, cruces y rosetas.', tipo: 'Geométrico', fotos: [] },
     { id: 'medeng_turan_rua', nombre: 'Medeng Turan Rua', descripcion: 'Rombo o diamante central con ornamentos geométricos.', tipo: 'Geométrico', fotos: [] },
     { id: 'sese_weor', nombre: 'Sese Weor', descripcion: 'Figuras angulares con ganchos, peines y zigzags.', tipo: 'Geométrico', fotos: [] },
-  ];
+  ].map((c) => ({ ...c, fotos: fotosLocales(c.id) }));
   const ESTILOS = { fiel: 'Fiel al motivo', equilibrado: 'Equilibrado', creativo: 'Más creativo' };
   // Cada estilo se traduce en el servidor a cuánto se ciñe la imagen a la descripción del motivo
   const CFG_ESTILO = { fiel: 10, equilibrado: 7.5, creativo: 5 };
@@ -158,8 +161,10 @@
   /* ---------- Categorías ---------- */
   const fichas = $('#fichas');
   const refPlaceholder = (c, n = '') => '<div class="ref-ph"><span>' + esc(c.nombre + n) + '</span><small>Foto real del tejido<br>(pendiente)</small></div>';
+  // Las fotos propias de la web se piden a ella misma; las que envía el servidor, al servidor
+  const fotoUrl = (ruta) => (ruta.startsWith('assets/') ? ruta : url(ruta));
   const refFoto = (c, i = 0, n = '') => (c.fotos && c.fotos[i])
-    ? '<img class="ref-img" src="' + esc(url(c.fotos[i])) + '" alt="Tejido real ' + esc(c.nombre) + '" loading="lazy">'
+    ? '<img class="ref-img" src="' + esc(fotoUrl(c.fotos[i])) + '" alt="Tejido real ' + esc(c.nombre) + '" loading="lazy">'
     : refPlaceholder(c, n);
 
   function renderFichas() {
@@ -634,7 +639,9 @@
   async function cargarCategorias() {
     try {
       const lista = await api('/api/v1/categorias');
-      if (Array.isArray(lista) && lista.length) CATEGORIAS = lista;
+      if (Array.isArray(lista) && lista.length) {
+        CATEGORIAS = lista.map((c) => ({ ...c, fotos: c.fotos && c.fotos.length ? c.fotos : fotosLocales(c.id) }));
+      }
     } catch { /* se queda la lista de respaldo */ }
     renderCatalogo();
   }
