@@ -7,7 +7,7 @@
   <meta name="description" content="Genera propuestas de motivos textiles inspirados en los tejidos de Sikka (Indonesia).">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/fonts.css?v=2">
-  <link rel="stylesheet" href="css/styles.css?v=23">
+  <link rel="stylesheet" href="css/styles.css?v=24">
 </head>
 <body>
   <!-- Iconos -->
@@ -114,42 +114,16 @@
                 <div class="cantidades" id="cantidad" role="radiogroup" aria-label="Cuántas propuestas"></div>
               </div>
               <div class="campo">
-                <span class="field__label">Modalidad</span>
-                <div class="seg seg--2" id="modalidad" role="radiogroup" aria-label="Modalidad de generación">
-                  <button type="button" class="seg__btn is-on" data-v="libre" role="radio" aria-checked="true"
-                          title="El modelo crea el motivo desde cero, a partir de la descripción de la categoría">Libre (texto)</button>
-                  <button type="button" class="seg__btn" data-v="guiada" role="radio" aria-checked="false"
-                          title="El modelo convierte una plantilla geométrica en un motivo con apariencia textil (img2img)">Guiada por plantilla</button>
+                <span class="field__label">Estilo</span>
+                <div class="seg seg--3" id="estilo" role="radiogroup" aria-label="Estilo">
+                  <button type="button" class="seg__btn" data-v="fiel" title="Se parece más al motivo tradicional">Fiel al motivo</button>
+                  <button type="button" class="seg__btn is-on" data-v="equilibrado" title="Recomendado">Equilibrado</button>
+                  <button type="button" class="seg__btn" data-v="creativo" title="Más variedad e ideas nuevas">Más creativo</button>
                 </div>
-                <p class="nota" id="notaModalidad" hidden></p>
               </div>
-              <div class="campo" id="campoPlantilla" hidden>
-                <span class="field__label">Plantilla</span>
-                <div class="plantillas" id="plantillas" role="radiogroup" aria-label="Plantilla geométrica"></div>
-                <p class="cat-desc" id="plantillaDesc"></p>
-              </div>
-              <div class="campo">
-                <label class="field__label" for="semilla">Semilla</label>
-                <div class="semilla">
-                  <input type="number" id="semilla" min="0" max="4294967295" step="1" inputmode="numeric" placeholder="Aleatoria">
-                  <button type="button" class="btn btn--ghost" id="btnSemilla" title="Elegir una semilla al azar">Al azar</button>
-                </div>
-                <p class="nota nota--suave">Con la misma semilla y parámetros se obtiene la misma imagen. Con varias propuestas: semilla, semilla+1…</p>
-              </div>
-              <details class="avanzadas" id="avanzadas">
-                <summary>Opciones avanzadas</summary>
-                <div class="avanzadas__grid">
-                  <label>Pasos <input type="number" id="advPasos" step="1"></label>
-                  <label>CFG <input type="number" id="advCfg" step="0.5"></label>
-                  <label id="advStrengthCampo" hidden>Strength <input type="number" id="advStrength" step="0.05"></label>
-                </div>
-                <p class="nota nota--aviso" id="avisoNoValidado" hidden>Parámetros no validados experimentalmente</p>
-                <button type="button" class="btn btn--ghost btn--mini" id="btnRestablecer">Restablecer valores validados</button>
-              </details>
               <button class="btn btn--primary btn--block" type="submit" id="btnGenerar">
                 <svg class="btn__chispa"><use href="#i-sparkles"/></svg><span id="btnGenerarTxt">Generar propuestas</span>
               </button>
-              <button class="btn btn--ghost btn--detener" type="button" id="btnDetener" hidden>Detener</button>
             </form>
           </div>
         </section>
@@ -166,8 +140,6 @@
           <div class="error-panel" id="errorPanel" hidden></div>
           <div class="results__actions">
             <p class="aviso-prueba" id="avisoPrueba" hidden>Modo de prueba: imágenes de ejemplo</p>
-            <p class="info-modelo" id="infoModelo" hidden></p>
-            <button type="button" class="btn btn--ghost" id="btnReintentar" hidden><svg><use href="#i-refresh"/></svg><span>Reintentar fallidas</span></button>
             <div class="results__btns">
               <button type="button" class="btn btn--ghost" id="btnDetalle" disabled><svg><use href="#i-eye"/></svg>Ver en grande</button>
               <button type="button" class="btn btn--ghost" id="btnGuardar" disabled><svg><use href="#i-bookmark"/></svg>Guardar</button>
@@ -211,7 +183,7 @@
       <div class="detalle__btns">
         <button type="button" class="btn btn--primary" id="detPng"><svg><use href="#i-download"/></svg>Descargar imagen</button>
         <button type="button" class="btn btn--ghost" id="detGuardar"><svg><use href="#i-bookmark"/></svg>Guardar en Mis diseños</button>
-        <button type="button" class="btn btn--ghost" id="detVariante"><svg><use href="#i-refresh"/></svg>Crear otra con estos ajustes</button>
+        <button type="button" class="btn btn--ghost" id="detVariante"><svg><use href="#i-refresh"/></svg>Crear otra de este motivo</button>
       </div>
     </div>
   </dialog>
@@ -227,7 +199,7 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="js/config.js?v=23"></script>
-  <script src="js/app.js?v=23"></script>
+  <script src="js/config.js?v=24"></script>
+  <script src="js/app.js?v=24"></script>
 </body>
 </html>
